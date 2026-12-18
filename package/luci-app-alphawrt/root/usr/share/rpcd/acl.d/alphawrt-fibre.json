@@ -1,0 +1,15 @@
+{
+	"alphawrt-fibre": {
+		"description": "Grant read access to the AlphaWRT fibre topology",
+		"read": {
+			"ubus": {
+				"alphawrt.fibre": [
+					"status",
+					"topology",
+					"detail",
+					"map"
+				]
+			}
+		}
+	}
+}

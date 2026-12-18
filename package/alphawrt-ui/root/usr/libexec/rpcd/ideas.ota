@@ -1,0 +1,120 @@
+#!/bin/sh
+# Authenticated GN630V public release channel. No preset URL or development key.
+umask 077
+case "$1:$2" in
+	list:*) echo '{"status":{},"check":{},"upgrade":{"manifest_id":"String"}}'; exit 0 ;;
+	call:status|call:check|call:upgrade) ;;
+	*) exit 1 ;;
+esac
+
+. /usr/share/libubox/jshn.sh
+. /etc/openwrt_release
+current="$DISTRIB_RELEASE"
+root=/tmp/ideas-public-ota
+key=/usr/share/ideas-public/release.pub
+url="$(cat /usr/share/ideas-public/feed 2>/dev/null)"
+board="$(cat /tmp/sysinfo/board_name 2>/dev/null)"
+mkdir -p "$root" || exit 1
+cd "$root" || exit 1
+configured=0
+case "$url" in
+	https://*/latest.json) [ -s "$key" ] && [ "$board" = skyworth,gn630v ] && configured=1 ;;
+esac
+
+# Only stable releases can be offered. An RC may advance to the same final version.
+relation() {
+	awk -v cur="$1" -v nextver="$2" 'BEGIN {
+		rc = sub(/-rc[1-9][0-9]*$/, "", cur)
+		for (k=1; k<=2; k++) {
+			v = k==1 ? cur : nextver
+			if (!sub(/-public$/, "", v) || split(v,a,"[.]")!=3) exit 1
+			for (i=1; i<=3; i++) {
+				if (a[i] !~ /^(0|[1-9][0-9]*)$/ || length(a[i])>8) exit 1
+				if (k==1) old[i]=a[i]+0
+				else if (!cmp && old[i]!=a[i]+0) cmp=(old[i]<a[i]+0 ? 1 : -1)
+			}
+		}
+		print ((cmp>0 || (!cmp && rc)) ? "newer" : (cmp<0 ? "older" : "same"))
+	}'
+}
+
+fail() {
+	json_init
+	json_add_boolean ok 0
+	json_add_string error "$1"
+	json_dump
+	exit 0
+}
+digest() { sha256sum "$1" | cut -d' ' -f1; }
+get() { jsonfilter -i "$manifest" -e "@.$1"; }
+validate() {
+	manifest="$1"
+	usign -V -p "$key" -m "$manifest" -x "$manifest.sig" >/dev/null 2>&1 || return 1
+	[ "$(get board)" = "$board" ] && [ "$(get edition)" = public ] || return 1
+	version="$(get version)"
+	order="$(relation "$current" "$version")" || return 1
+	hash="$(get sha256)"
+	[ "$(printf %s "$hash" | wc -c)" -eq 64 ] && printf %s "$hash" | grep -Eq '^[0-9a-f]+$' || return 1
+	image="$(get sysupgrade_url)"
+	case "$image" in https://*gn630v*sysupgrade.bin) ;; *) return 1 ;; esac
+	id="$(digest "$manifest")"
+	[ -n "$id" ]
+}
+state() { printf '%s %s\n' "$id" "$1" > task.new && mv task.new task; }
+fetch() { uclient-fetch -q -T 30 -O "$2" "$1"; }
+install_image() {
+	state downloading
+	fetch "$image" image.bin || { state download_failed; return 1; }
+	state verifying
+	[ "$(digest image.bin)" = "$hash" ] || { state checksum_failed; return 1; }
+	sysupgrade -T "$root/image.bin" || { state incompatible; return 1; }
+	state installing
+	sysupgrade "$root/image.bin" || { state install_failed; return 1; }
+}
+
+if [ "$2" != status ]; then
+	[ "$configured" = 1 ] || fail unavailable
+	mkdir lock 2>/dev/null || fail busy
+	trap 'rmdir lock 2>/dev/null' EXIT
+	if [ "$2" = check ]; then
+		fetch "$url" next && fetch "$url.sig" next.sig || fail download_failed
+		validate next || fail invalid_manifest
+		mv next.sig release.sig && mv next release || fail cache_failed
+	else
+		read -r input || [ -n "$input" ] || fail invalid_request
+		json_load "$input" || fail invalid_request
+		json_get_var expected manifest_id
+		validate release && [ "$order" = newer ] && [ "$expected" = "$id" ] || fail changed
+		state starting || fail cache_failed
+		trap - EXIT
+		(
+			if ! install_image; then
+				rm -f image.bin
+				rmdir lock
+			fi
+		) </dev/null >upgrade.log 2>&1 &
+		echo '{"started":true}'
+		exit 0
+	fi
+fi
+
+json_init
+json_add_boolean ok 1
+json_add_boolean configured "$configured"
+json_add_string current "$current"
+available=0
+if [ "$configured" = 1 ] && [ -f release ] && validate release; then
+	[ "$order" = newer ] && available=1
+	json_add_string latest "$version"
+	json_add_string manifest_id "$id"
+	json_add_string released "$(get released)"
+	json_add_string notes "$(get notes)"
+	json_add_string comparison "$order"
+fi
+json_add_boolean update_available "$available"
+if [ -f task ]; then
+	read -r job stage < task
+	json_add_string job "$job"
+	json_add_string stage "$stage"
+fi
+json_dump

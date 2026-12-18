@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="IDEAS WRT">
+  <rect width="240" height="240" rx="44" fill="#f7f4eb"/>
+  <g transform="translate(-12, 0)">
+    <rect x="44" y="40" width="34" height="34" fill="#FBB03B"/>
+    <path fill="#054D40" d="M 44,86 H 78 V 127 H 131.86 A 31,31 0 0,0 131.86,153 H 78 V 200 H 44 Z"/>
+    <path fill="#054D40" d="M 186,40 H 220 V 200 H 186 V 194.07 A 60,60 0 0,1 104.58,163 H 139.22 A 31,31 0 1,0 139.22,117 H 104.58 A 60,60 0 0,1 186,85.93 Z"/>
+  </g>
+</svg>

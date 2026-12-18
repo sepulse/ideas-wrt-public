@@ -1,0 +1,154 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: idiazraz <100824525+idiazraz@users.noreply.github.com>
+Date: Sat, 24 Oct 2026 11:51:40 +0800
+Subject: [PATCH] airoha: en7523: add Skyworth GN630V
+
+GPON ONT, AX3000: Airoha AN7529CT (EN7523), 512 MB, 256 MiB FORESEE
+F35SQB002G SPI-NAND, MT7916 on PCIe (main + hif2), EN7571 optics.
+
+- runs from either vendor U-Boot bank (HDR2 + FIT image, also accepted
+  by the stock web upgrade), stock kept in the other bank; UBI overlay
+  per bank; bank-aware sysupgrade; alphawrt-bootbank
+- MACs from the U-Boot env, MT7916 and EN7571 calibration from flash
+- xPON: EN7571 with the unit's own BOB, xPON PHY/MAC, pon0; the GPON
+  identity is left to the OMCI agent configuration
+- Wi-Fi defaults from the stock configuration, encrypted DNS by default
+- no NPU firmware; PCIe reset pinctrl dropped (the pinctrl driver
+  rejects it and both controllers then fail to probe)
+---
+ .../en7523/base-files/lib/upgrade/platform.sh | 41 +++++++++++++++
+ target/linux/airoha/image/en7523.mk           | 51 +++++++++++++++----
+ 2 files changed, 83 insertions(+), 9 deletions(-)
+
+diff --git a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
+index 7b4db5ec4c..a668ee31de 100644
+--- a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
++++ b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
+@@ -70,10 +70,47 @@ platform_do_upgrade_mikrotik_nand() {
+ 	nand_do_upgrade "$image"
+ }
+ 
++# Skyworth GN630V: each flash bank holds HDR2 + FIT padded to 6 MiB, then
++# squashfs, then the UBI overlay. Helpers in /lib/upgrade/alphawrt.sh.
++gn630v_check_image() {
++	[ "$(dd if="$1" bs=4 count=1 2>/dev/null)" = "HDR2" ] || {
++		echo "Not an HDR2 (tclinux) image"; return 1; }
++	[ "$(dd if="$1" bs=1 skip=92 count=12 2>/dev/null)" = "EN7523,GN630" ] || {
++		echo "HDR2 model is not EN7523,GN630"; return 1; }
++}
++
++gn630v_do_upgrade() {
++	local bank
++
++	# upgrade in place: the bank we run from. A RAM boot (no root=) installs
++	# to bank A, as in INSTALL.md.
++	bank=$(alphawrt_bank) || bank=a
++	echo "AlphaWRT: upgrading bank $bank"
++
++	# read the file directly: dd on a pipe can return short blocks
++	dd if="$1" bs=64k count=96 2>/dev/null |
++		mtd write - "$(alphawrt_part $bank kernel)" || return 1
++	dd if="$1" bs=64k skip=96 2>/dev/null |
++		mtd write - "$(alphawrt_part $bank rootfs)" || return 1
++
++	alphawrt_ubi_attach "$(alphawrt_part $bank data)" format || return 1
++	alphawrt_rootfs_data || return 1
++	alphawrt_set_bootflag $bank || return 1
++
++	[ -f "$UPGRADE_BACKUP" ] || return 0
++	busybox mkdir -p /tmp/new_root
++	mount -t ubifs ubi0:rootfs_data /tmp/new_root || return 1
++	busybox cp "$UPGRADE_BACKUP" "/tmp/new_root/$BACKUP_FILE"
++	umount /tmp/new_root
++}
++
+ platform_do_upgrade() {
+   local board=$(board_name)
+ 
+   case "$board" in
++  skyworth,gn630v)
++    gn630v_do_upgrade "$1"
++    ;;
+   askey,rtf8225vw |\
+   genexis,arcee |\
+   genexis,e650 |\
+@@ -103,6 +140,10 @@ platform_check_image() {
+   [ "$#" -gt 1 ] && return 1
+ 
+   case "$board" in
++  skyworth,gn630v)
++    gn630v_check_image "$1"
++    return $?
++    ;;
+   askey,rtf8225vw |\
+   genexis,arcee |\
+   genexis,e650 |\
+diff --git a/target/linux/airoha/image/en7523.mk b/target/linux/airoha/image/en7523.mk
+index 420576b36a..bf0c05bab9 100644
+--- a/target/linux/airoha/image/en7523.mk
++++ b/target/linux/airoha/image/en7523.mk
+@@ -134,15 +134,6 @@ define Device/mitrastar_gpt-2742gx4x5v6
+ endef
+ TARGET_DEVICES += mitrastar_gpt-2742gx4x5v6
+ 
+-define Device/skyworth_gn630v
+-  $(Device/FitImage)
+-  DEVICE_VENDOR := Skyworth
+-  DEVICE_MODEL := GN630V
+-  DEVICE_PACKAGES += hostapd-mbedtls wpa-supplicant-mbedtls \
+-                     kmod-mt7915e kmod-mt7916-firmware airoha-en7523-kite-npu-firmware
+-endef
+-TARGET_DEVICES += skyworth_gn630v
+-
+ define Device/tplink_ex530v-v1
+   $(Device/Uboot-FitImage)
+   DEVICE_VENDOR := TP-Link
+@@ -168,3 +159,45 @@ define Device/tplink_xx230v-v1
+                      airoha-en7571-firmware airoha-en7523-kite-npu-firmware
+ endef
+ TARGET_DEVICES += tplink_xx230v-v1
++
++# Skyworth GN630V: the vendor U-Boot boots a stock-format HDR2 bank image.
++# FIT with stock node names, fdt@1 first ("flash imgread" only reads the
++# first 0x800 bytes); see tclinux-fit.sh.
++define Build/gn630v-fit
++	PATH=$(LINUX_DIR)/scripts/dtc:$(PATH) ./tclinux-fit.sh $@ $(word 2,$(1)) \
++		$(KERNEL_LOADADDR) "OpenWrt $(DEVICE_NAME)" $@.new
++	mv $@.new $@
++endef
++
++# HDR2 + FIT padded to 6 MiB + squashfs: the layout of an AlphaWRT bank
++define Build/gn630v-trx
++	PAD_ROOTFS_OFFSET_TO=$$((6 * 1024 * 1024)) ./tclinux-trx.sh \
++		--kernel $@ --rootfs $(IMAGE_ROOTFS) --endian le \
++		--version $(VERSION_DIST)-$(REVISION) --model EN7523,GN630 \
++		--customer-version AlphaWRT --loadaddr 0x0 > $@.new
++	mv $@.new $@
++endef
++
++define Device/skyworth_gn630v
++  DEVICE_VENDOR := Skyworth
++  DEVICE_MODEL := GN630V
++  DEVICE_DTS := en7523-skyworth_gn630v
++  # OpenNPU (kite): open NPU firmware built from source
++  DEVICE_PACKAGES := kmod-mt7915e kmod-mt7916-firmware ubi-utils \
++	wpad-mbedtls iw airoha-en7523-kite-npu-firmware
++  KERNEL_NAME := Image
++  KERNEL := kernel-bin | lzma | \
++	gn630v-fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
++  # RAM boot over U-Boot TFTP (bootm), see RECOVERY.md
++  KERNEL_INITRAMFS := kernel-bin | lzma | \
++	fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
++  IMAGE_SIZE := 22528k
++  IMAGES := tclinux-factory.bin sysupgrade.bin
++  # tclinux-factory.bin: for the stock web UI firmware upgrade. The page only
++  # accepts file names containing "tclinux"; the firmware then checks the HDR2
++  # magic, CRC and model, writes the inactive bank and switches to it.
++  IMAGE/tclinux-factory.bin := append-kernel | gn630v-trx | check-size
++  IMAGE/sysupgrade.bin := append-kernel | gn630v-trx | check-size | \
++	append-metadata
++endef
++TARGET_DEVICES += skyworth_gn630v
+-- 
+2.53.0
+

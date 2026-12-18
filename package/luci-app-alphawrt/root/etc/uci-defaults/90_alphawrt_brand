@@ -1,0 +1,22 @@
+#!/bin/sh
+# IDEASWRT name: host name (only while it is still the stock "OpenWrt") and
+# the login banner. Runs again after a sysupgrade, which keeps the host name
+# the user chose.
+
+if [ "$(uci -q get system.@system[0].hostname)" = OpenWrt ]; then
+	uci set system.@system[0].hostname=IDEASWRT
+	uci commit system
+	echo IDEASWRT > /proc/sys/kernel/hostname
+fi
+
+. /etc/openwrt_release
+
+cat > /etc/banner <<EOF
+ IDEASWRT  ·  IDEAS Kuching
+ -----------------------------------------------------
+ $DISTRIB_DESCRIPTION
+ Basic and Advanced web interface: http://$(uci -q get network.lan.ipaddr || echo 192.168.1.1)
+ -----------------------------------------------------
+EOF
+
+exit 0

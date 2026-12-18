@@ -1,0 +1,11 @@
+# build tree and per-unit data: never commit flash dumps or logs
+/openwrt/
+/backup/
+/tftp/
+# proprietary firmware: goes into images, never into git
+/blobs/
+*.bin
+*.log
+__pycache__/
+.DS_Store
+/voip/

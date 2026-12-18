@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Build the GN630V images with build.sh on Linux. Run it by hand with
+# "repro" ticked to build the same commit twice and compare the images.
+name: IDEAS WRT Public build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['docs/**', 'release-notes/**', '*.md']
+  pull_request:
+    branches: [main]
+    paths-ignore: ['docs/**', 'release-notes/**', '*.md']
+  workflow_dispatch:
+    inputs:
+      repro:
+        description: Build twice and compare the images
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  key:
+    # The build's apk public key goes into the image, and OpenWrt makes a new
+    # one per tree, so both repro builds get the same throwaway pair. Images
+    # from repro runs are for the comparison only.
+    if: inputs.repro
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          openssl ecparam -name prime256v1 -genkey -noout -out private-key.pem
+          openssl ec -in private-key.pem -pubout -out public-key.pem
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repro-key
+          path: '*-key.pem'
+          retention-days: 1
+
+  ui:
+    # the Simple UI's compiled CSS matches its sources, and its line verdict
+    # passes its self-check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: sh package/alphawrt-ui/ui/build.sh --check
+      - run: sh tests/public-ota.sh
+      - run: python3 tests/check-public.py
+      - run: python3 tools/budget.py --selftest
+      - run: node package/alphawrt-ui/ui/check-line.mjs
+
+  lint:
+    # fast syntax checks for JS, shell scripts, and Python helpers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          find package tools -path '*/.cache/*' -prune -o -type f \( -name '*.js' -o -name '*.mjs' \) -print0 \
+            | xargs -0 -n1 node --check
+      - name: Check shell script syntax
+        run: |
+          sh -n build.sh
+          for f in tools/*.sh package/alphawrt-ui/ui/*.sh; do
+            sh -n "$f"
+          done
+          while IFS= read -r -d '' f; do
+            case "$(head -n 1 "$f" 2>/dev/null || true)" in
+              '#!/bin/sh'*|'#!/bin/ash'*) sh -n "$f" ;;
+            esac
+          done < <(find package -type f -print0)
+      - name: Check Python syntax
+        run: |
+          python3 -c 'import ast, sys; [ast.parse(open(f).read(), f) for f in sys.argv[1:]]' tools/*.py
+
+  build:
+    needs: [key, ui, lint]
+    if: ${{ github.event_name != 'pull_request' && !cancelled() && needs.key.result != 'failure' && needs.ui.result == 'success' && needs.lint.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      matrix:
+        copy: ${{ fromJSON(inputs.repro && '[1, 2]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: alphawrt
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - name: Build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
+            python3-setuptools rsync swig unzip zlib1g-dev file wget llvm
+
+      - name: Clone the EN7523 tree
+        run: git clone -q --filter=blob:none "$(sed -n 's/^TREE=//p' alphawrt/build.sh)" openwrt
+
+      # ccache's output is byte-identical to a plain build. Repro runs start
+      # empty, so the comparison doesn't depend on an earlier run.
+      - name: Compiler cache
+        if: ${{ !inputs.repro }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: openwrt/.ccache
+          key: ccache-${{ github.sha }}
+          restore-keys: ccache-
+
+      - if: inputs.repro
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: repro-key
+          path: openwrt
+
+      - name: Build
+        run: |
+          sh ./alphawrt/build.sh openwrt
+          git -C openwrt log -1 --format='SOURCE_DATE_EPOCH %ct (%cd)'
+
+      - name: Checksums
+        working-directory: openwrt/bin/targets/airoha/en7523
+        run: sha256sum -c SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ideas-wrt-public-gn630v-${{ matrix.copy }}
+          if-no-files-found: error
+          path: |
+            openwrt/bin/targets/airoha/en7523/*skyworth_gn630v-squashfs-tclinux-factory.bin
+            openwrt/bin/targets/airoha/en7523/*skyworth_gn630v-squashfs-sysupgrade.bin
+            openwrt/bin/targets/airoha/en7523/*skyworth_gn630v-initramfs-kernel.bin
+            openwrt/bin/targets/airoha/en7523/*.manifest
+            openwrt/bin/targets/airoha/en7523/*.buildinfo
+            openwrt/bin/targets/airoha/en7523/SHA256SUMS
+
+  compare:
+    needs: build
+    if: inputs.repro
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ideas-wrt-public-gn630v-*
+      - run: diff ideas-wrt-public-gn630v-1/SHA256SUMS ideas-wrt-public-gn630v-2/SHA256SUMS

@@ -1,0 +1,182 @@
+[
+	{
+		"id": "unifi",
+		"name": "Unifi (TM)",
+		"proto": "pppoe",
+		"vlan": 500,
+		"omcc_version": "",
+		"olt_profile": "auto",
+		"note": "Values from the GN630V's own stock firmware, which TM supplies: Internet is PPPoE on VLAN 500; IPTV is VLAN 600 (stock puts it on LAN 4), voice VLAN 400 and TR-069 management VLAN 209. Quick Setup sets up the Internet VLAN, and in combo mode can give LAN 4 to the IPTV box on VLAN 600. If TM supplied and provisioned this GN630V, use the identity saved by the stock firmware button below.",
+		"stock_identity": true,
+		"short": "Unifi",
+		"source": "GN630V stock firmware defaults (TM)",
+		"bridge_trunk": true,
+		"iptv_vlan": 600,
+		"note_ms": "Internet Unifi menggunakan PPPoE. Untuk GPON, gunakan identiti asal modem yang dibekalkan bagi talian anda."
+	},
+	{
+		"id": "maxis",
+		"name": "Maxis Fibre · TM",
+		"proto": "pppoe",
+		"vlan": 621,
+		"short": "Maxis Fibre",
+		"source": "Maxis Home Fibre FAQ and Kaira Malaysia",
+		"note": "For Maxis over TM HSBB. Check your access network with Maxis.",
+		"note_ms": "Untuk Maxis melalui TM HSBB. Sahkan rangkaian akses dengan Maxis."
+	},
+	{
+		"id": "maxis-11",
+		"name": "Maxis Fibre · Maxis (11)",
+		"proto": "pppoe",
+		"vlan": 11,
+		"short": "Maxis Fibre",
+		"source": "Linksys Malaysia and Maxis user reports",
+		"note": "Only for Maxis lines provisioned on VLAN 11. Confirm this with Maxis.",
+		"note_ms": "Hanya untuk talian Maxis yang menggunakan VLAN 11. Sahkan dengan Maxis."
+	},
+	{
+		"id": "celcom",
+		"name": "CelcomDigi · Celcom / TM",
+		"proto": "pppoe",
+		"vlan": 623,
+		"short": "CelcomDigi",
+		"source": "Celcom Home Fibre installer guide, RN685",
+		"note": "For a Celcom account on TM. Check the original router if unsure.",
+		"note_ms": "Untuk akaun Celcom di rangkaian TM. Semak router asal jika tidak pasti."
+	},
+	{
+		"id": "digi",
+		"name": "CelcomDigi · Digi / TM",
+		"proto": "pppoe",
+		"vlan": 629,
+		"short": "CelcomDigi",
+		"source": "Kaira Malaysia router FAQ",
+		"note": "For a Digi account on TM, such as a login ending in @digi.home.tm.",
+		"note_ms": "Untuk akaun Digi di rangkaian TM, contohnya nama pengguna berakhir dengan @digi.home.tm."
+	},
+	{
+		"id": "celcom-101",
+		"name": "CelcomDigi · Celcom / Allo, SACOFA, CTSB",
+		"proto": "pppoe",
+		"vlan": 101,
+		"short": "CelcomDigi",
+		"source": "Celcom Home Fibre installer guide, RN685",
+		"note": "For Celcom Home on Allo, SACOFA or CTSB with VLAN 101. Confirm the access network first.",
+		"note_ms": "Untuk Celcom Home melalui Allo, SACOFA atau CTSB dengan VLAN 101. Sahkan rangkaian akses dahulu."
+	},
+	{
+		"id": "astro",
+		"name": "Astro Fibre · TM",
+		"proto": "pppoe",
+		"vlan": 630,
+		"short": "Astro Fibre",
+		"source": "Astro Fibre subscriber reports, Lowyat",
+		"note": "Community profile. Confirm VLAN 630 with Astro. Older Astro packages bundled with Maxis may use Maxis settings.",
+		"note_ms": "Profil komuniti. Sahkan VLAN 630 dengan Astro. Pakej lama Astro bersama Maxis mungkin menggunakan tetapan Maxis."
+	},
+	{
+		"id": "time-ont",
+		"name": "TIME · Ethernet",
+		"proto": "pppoe",
+		"vlan": 0,
+		"short": "TIME",
+		"source": "TIME TP-Link setup guide and Linksys Malaysia",
+		"note": "For an ONT that removes the VLAN tag. Leave VLAN ID blank.",
+		"note_ms": "Untuk ONT yang membuang tag VLAN. Kosongkan ID VLAN.",
+		"ethernet_only": true
+	},
+	{
+		"id": "time",
+		"name": "TIME · VLAN 499",
+		"proto": "pppoe",
+		"vlan": 499,
+		"omcc_version": "128",
+		"olt_profile": "auto",
+		"note": "Only select VLAN 499 on a tagged handoff. For a bridged Ethernet ONT that removes the tag, choose TIME Ethernet. Verify the VLAN with TIME before applying.",
+		"stock_identity": false,
+		"short": "TIME",
+		"source": "live TIME line, 2026-10-25",
+		"note_ms": "Semak VLAN dengan TIME sebelum menyimpan. Jika ONT membuang tag VLAN, pilih TIME Ethernet."
+	},
+	{
+		"id": "viewqwest",
+		"name": "ViewQwest · TM",
+		"proto": "pppoe",
+		"vlan": 624,
+		"short": "ViewQwest",
+		"source": "Kaira Malaysia router FAQ",
+		"note": "For TM access with a PPPoE login. Confirm your service type first.",
+		"note_ms": "Untuk rangkaian TM dengan log masuk PPPoE. Sahkan jenis perkhidmatan dahulu."
+	},
+	{
+		"id": "allo",
+		"name": "Allo / City Broadband · Ethernet",
+		"proto": "dhcp",
+		"vlan": 0,
+		"omcc_version": "",
+		"olt_profile": "auto",
+		"note": "For untagged DHCP from the Allo ONT. Check your own router settings first.",
+		"stock_identity": false,
+		"short": "Allo",
+		"ethernet_only": true,
+		"source": "City Broadband subscriber reports, Lowyat",
+		"note_ms": "Untuk DHCP tanpa tag daripada ONT Allo. Semak tetapan router asal dahulu."
+	},
+	{
+		"id": "allo-990",
+		"name": "Allo · GPON PPPoE",
+		"proto": "pppoe",
+		"vlan": 990,
+		"short": "Allo",
+		"source": "Malaysian GPON community VLAN table",
+		"note": "Community profile for tagged GPON only. Confirm VLAN 990 and your login with the ISP.",
+		"note_ms": "Profil komuniti untuk GPON bertag sahaja. Sahkan VLAN 990 dan akaun PPPoE dengan ISP.",
+		"gpon_only": true
+	},
+	{
+		"id": "allo-992",
+		"name": "Allo · GPON DHCP",
+		"proto": "dhcp",
+		"vlan": 992,
+		"short": "Allo",
+		"source": "Malaysian GPON community VLAN table",
+		"note": "Community profile for tagged GPON only. Confirm VLAN 992 with the ISP.",
+		"note_ms": "Profil komuniti untuk GPON bertag sahaja. Sahkan VLAN 992 dengan ISP.",
+		"gpon_only": true
+	},
+	{
+		"id": "umobile",
+		"name": "U Mobile Fibre · Allo",
+		"proto": "dhcp",
+		"vlan": 0,
+		"short": "U Mobile Fibre",
+		"source": "U Mobile Fibre subscriber reports, Lowyat",
+		"note": "Community profile for an untagged DHCP handoff from the Allo ONT. Confirm with your provider.",
+		"note_ms": "Profil komuniti untuk DHCP tanpa tag daripada ONT Allo. Sahkan dengan pembekal.",
+		"ethernet_only": true
+	},
+	{
+		"id": "converge",
+		"name": "Converge (Philippines)",
+		"proto": "dhcp",
+		"vlan": 10,
+		"omcc_version": "",
+		"olt_profile": "auto",
+		"note": "Tested on a live Converge line with a Converge-supplied GN630V: Internet is automatic IP (DHCP) on VLAN 10, the same as in the GN630V's own stock firmware, which also has a TR-069 management VLAN 100 that Quick Setup does not set up. Converge accepted the unit with its own GPON serial (on the label at the back); when the stock firmware is still in the other bank, choosing this preset fills in that serial and the Internet VLAN from it. Converge did not check the PLOAM password on the tested line; the stock firmware's is blank, so you can leave it empty. Converge's GN630V has no phone (TEL) port.",
+		"stock_identity": false,
+		"stock_prefill": true,
+		"short": "Converge",
+		"source": "live Converge line, 2026-12-09"
+	},
+	{
+		"id": "other",
+		"name": "Other / manual",
+		"proto": "dhcp",
+		"vlan": 0,
+		"omcc_version": "",
+		"olt_profile": "auto",
+		"note": "Enter only settings verified for your own line or supplied by your ISP.",
+		"stock_identity": true,
+		"short": ""
+	}
+]
