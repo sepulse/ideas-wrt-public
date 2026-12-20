@@ -4,7 +4,8 @@
  * Below it, Tailscale when the build has it (luci-app-tailscale-community's
  * rpcd object "tailscale"; the GN630V's flash is too small for it).
  */
-import { h, icon, badge, alert, card, rows, field, modal, toast, redraw } from '../lib/ui.js';
+import { h, icon, badge, alert, card, rows, field, choice, modal, toast, redraw } from '../lib/ui.js';
+import { tr } from '../lib/i18n.js';
 import { call, maybe, uci, list } from '../lib/rpc.js';
 import { save } from '../lib/apply.js';
 import { qrSvg } from '../lib/qr.js';
@@ -26,7 +27,7 @@ function fmtAgo(ts) {
 	return `${Math.floor(s / 86400)} d ago`;
 }
 
-function makeClientConf({ clientPriv, clientIp, serverPub, endpoint, psk, dns }) {
+function makeClientConf({ clientPriv, clientIp, serverPub, endpoint, psk, dns, allowedIps = '0.0.0.0/0, ::/0' }) {
 	let conf = `[Interface]
 PrivateKey = ${clientPriv}
 Address = ${clientIp}/32
@@ -35,13 +36,19 @@ DNS = ${dns || '10.8.0.1'}
 [Peer]
 PublicKey = ${serverPub}
 Endpoint = ${endpoint}
-AllowedIPs = 0.0.0.0/0, ::/0
+AllowedIPs = ${allowedIps}
 PersistentKeepalive = 25
 `;
 	if (psk) {
 		conf = conf.replace('[Peer]\n', `[Peer]\nPresharedKey = ${psk}\n`);
 	}
 	return conf;
+}
+
+function lanSubnet() {
+	const raw = list(uci.get('network', 'lan', 'ipaddr'))[0] || '192.168.1.1';
+	const ip = raw.split('/')[0].split('.');
+	return ip.length == 4 ? `${ip[0]}.${ip[1]}.${ip[2]}.0/24` : '192.168.1.0/24';
 }
 
 export default {
@@ -94,7 +101,7 @@ export default {
 			content.replaceChildren(...[
 				isBridge && h('div', { class: 'lg:col-span-2' }, alert('off', 'Bridge mode: forward a port on your router',
 					`To reach this VPN from outside your home, forward ${listenPort} UDP on your main router to this box (192.168.100.1).`)),
-				...(wg ? [ this.serverCard(wg, serverPub, endpoint), this.peersCard(serverPub, endpoint, instances?.wg0?.peers || []) ] : [ this.setupCard() ]),
+				...(wg ? [ this.serverCard(wg, serverPub, endpoint, instances?.wg0?.peers || []), this.peersCard(serverPub, endpoint, instances?.wg0?.peers || []) ] : [ this.setupCard() ]),
 				ts?.status && ts.status != 'not_installed' && this.tailscaleCard(ts)
 			].filter(Boolean));
 		};
@@ -110,16 +117,29 @@ export default {
 				h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => this.enableServer() }, 'Set up WireGuard'))));
 	},
 
-	serverCard(wg, serverPub, endpoint) {
+	serverCard(wg, serverPub, endpoint, livePeers = []) {
 		const copy = () => navigator.clipboard.writeText(serverPub).then(() => toast('ok', 'Public key copied.'), () => toast('warn', 'Select the key and copy it.'));
-		return card('vpn', 'WireGuard server', badge('ok', 'On'), rows([
-			[ 'Tunnel network', list(wg.addresses)[0] || '10.8.0.1/24' ],
-			[ 'Listen port', `${wg.listen_port || '51820'} UDP` ],
-			[ 'Endpoint', endpoint ],
-			serverPub && [ 'Public key', h('span', { class: 'inline-flex items-center gap-1 max-w-full' },
-				h('span', { class: 'font-mono text-xs truncate', title: serverPub }, serverPub),
-				h('button', { type: 'button', class: 'btn btn-ghost btn-xs btn-square -mr-1', 'aria-label': 'Copy public key', onclick: copy }, icon('copy', 'size-3.5'))) ]
-		]));
+		const now = Date.now() / 1000;
+		const active = livePeers.filter(p => +p.latest_handshake > 0 && now - +p.latest_handshake < 180).length;
+		const totRx = livePeers.reduce((s, p) => s + (+p.transfer_rx || 0), 0);
+		const totTx = livePeers.reduce((s, p) => s + (+p.transfer_tx || 0), 0);
+		const fwds = uci.sections('firewall', 'forwarding');
+		const toWan = fwds.some(f => f.src == 'vpn' && f.dest == 'wan');
+		const toLan = fwds.some(f => f.src == 'vpn' && f.dest == 'lan');
+		const policy = [ toWan && 'WAN (Internet NAT)', toLan && `LAN (${lanSubnet()})` ].filter(Boolean).join(' + ') || 'Isolated';
+		return card('vpn', tr('WireGuard VPN Director', 'Pengarah VPN WireGuard'), badge('ok', `${active}/${livePeers.length} active`), h('div', { class: 'space-y-4' },
+			h('div', { class: 'grid grid-cols-2 gap-3' },
+				h('div', { class: 'stat-pill' }, h('span', { class: 'text-xs opacity-70' }, tr('VPN RX Total', 'Jumlah RX VPN')), h('strong', { class: 'text-sm font-bold text-primary tabular-nums' }, fmtBytes(totRx))),
+				h('div', { class: 'stat-pill' }, h('span', { class: 'text-xs opacity-70' }, tr('VPN TX Total', 'Jumlah TX VPN')), h('strong', { class: 'text-sm font-bold text-warning tabular-nums' }, fmtBytes(totTx)))),
+			rows([
+				[ tr('Tunnel network', 'Rangkaian terowong'), list(wg.addresses)[0] || '10.8.0.1/24' ],
+				[ tr('Listen port', 'Port pendengar'), `${wg.listen_port || '51820'} UDP` ],
+				[ tr('Endpoint', 'Titik hujung'), endpoint ],
+				[ tr('Routing policy', 'Polisi penghalaan'), policy ],
+				serverPub && [ tr('Public key', 'Kunci awam'), h('span', { class: 'inline-flex items-center gap-1 max-w-full' },
+					h('span', { class: 'font-mono text-xs truncate', title: serverPub }, serverPub),
+					h('button', { type: 'button', class: 'btn btn-ghost btn-xs btn-square -mr-1', 'aria-label': 'Copy public key', onclick: copy }, icon('copy', 'size-3.5'))) ]
+			])));
 	},
 
 	peersCard(serverPub, endpoint, livePeers) {
@@ -135,7 +155,8 @@ export default {
 					const ip = (list(p.allowed_ips)[0] || '').replace(/\/32$/, '');
 					return h('li', { class: 'flex items-center gap-3 py-2' },
 						h('span', { class: 'flex-1 min-w-0' },
-							h('span', { class: 'flex items-center gap-2' }, h('span', { class: 'font-medium truncate' }, p.description || 'Device'),
+							h('span', { class: 'flex items-center gap-2 flex-wrap' }, h('span', { class: 'font-medium truncate' }, p.description || 'Device'),
+								h('span', { class: 'badge badge-soft badge-neutral badge-xs' }, p.route_mode == 'split' ? tr('Split LAN', 'LAN Sahaja') : tr('Full Tunnel', 'Terowong Penuh')),
 								active ? badge('ok', 'Active') : badge('off', fmtAgo(hs))),
 							h('span', { class: 'block text-sm opacity-70 truncate tabular-nums' }, ip, (rx || tx) ? ` · ↓ ${fmtBytes(rx)} · ↑ ${fmtBytes(tx)}` : '')),
 						h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square text-primary', 'aria-label': 'Show QR code', title: 'Show QR code',
@@ -214,9 +235,13 @@ export default {
 			placeholder: 'e.g. iPhone, work laptop',
 			hint: 'Give this device a recognisable name.'
 		});
+		const routeSel = choice(tr('Client routing policy', 'Polisi penghalaan klien'), [
+			[ 'full', tr('Full Tunnel — All Internet + Home LAN (0.0.0.0/0)', 'Terowong Penuh — Semua Internet + LAN Rumah') ],
+			[ 'split', tr(`Split Tunnel — Home LAN & DNS Only (${lanSubnet()})`, `Terowong Terpisah — LAN Rumah Sahaja (${lanSubnet()})`) ]
+		], 'full');
 		const ok = await modal('Add a VPN device', h('div', { class: 'space-y-3' },
 			h('p', { class: 'text-sm opacity-80' }, 'Generate a configuration for your phone or laptop to connect to this box.'),
-			nameField
+			nameField, routeSel
 		), [
 			[ 'Cancel', 'btn-ghost', false ],
 			[ 'Create', 'btn-primary', true ]
@@ -224,6 +249,7 @@ export default {
 		if (!ok) return;
 
 		const desc = (nameField.input.value || '').trim() || 'Device';
+		const routeMode = routeSel.input.value;
 		const [ clientKeys, pskRes ] = await Promise.all([
 			call('luci.wireguard', 'generateKeyPair'),
 			call('luci.wireguard', 'generatePsk').catch(() => null)
@@ -251,6 +277,7 @@ export default {
 			public_key: clientPub,
 			allowed_ips: [ `${clientIp}/32` ],
 			route_allowed_ips: '1',
+			route_mode: routeMode,
 			client_key: clientPriv
 		};
 		if (psk) peerValues.preshared_key = psk;
@@ -265,7 +292,8 @@ export default {
 			serverPub,
 			endpoint,
 			psk,
-			dns: '10.8.0.1'
+			dns: '10.8.0.1',
+			allowedIps: routeMode == 'split' ? `${lanSubnet()}, 10.8.0.0/24` : '0.0.0.0/0, ::/0'
 		});
 
 		this.showPeerModal(desc, clientConf);
@@ -290,7 +318,8 @@ export default {
 			serverPub,
 			endpoint,
 			psk,
-			dns: '10.8.0.1'
+			dns: '10.8.0.1',
+			allowedIps: peer.route_mode == 'split' ? `${lanSubnet()}, 10.8.0.0/24` : '0.0.0.0/0, ::/0'
 		});
 
 		this.showPeerModal(peer.description || 'Device', conf);
@@ -335,11 +364,9 @@ export default {
 			qrNode,
 			h('p', { class: 'text-xs opacity-75' }, 'Open WireGuard on your phone, tap ', h('b', {}, '+'), ' and choose ', h('b', {}, 'Create from QR code'), '.'),
 			h('div', { class: 'flex justify-center gap-2' }, copyBtn, dlBtn),
-			h('details', { class: 'collapse collapse-arrow bg-base-200 border border-base-300 text-left' },
-				h('summary', { class: 'collapse-title text-xs font-semibold' }, 'View configuration text'),
-				h('div', { class: 'collapse-content' },
-					h('pre', { class: 'text-xs font-mono p-3 rounded bg-base-300 overflow-x-auto select-all whitespace-pre' }, conf)
-				)
+			h('details', { class: 'bg-base-200 border border-base-300 rounded-box p-3 text-left' },
+				h('summary', { class: 'text-xs font-semibold cursor-pointer' }, 'View configuration text'),
+				h('pre', { class: 'text-xs font-mono p-3 mt-2 rounded bg-base-300 overflow-x-auto select-all whitespace-pre' }, conf)
 			)
 		), [
 			[ 'Done', 'btn-primary', true ]

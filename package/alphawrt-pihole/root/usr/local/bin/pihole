@@ -73,9 +73,14 @@ save() {
 	s=$(sum)
 	[ "$s" = "$(cat $DIR/saved.md5 2>/dev/null)" ] && return 0
 	rm -f $DIR/lists.tmp
-	sql $DB "VACUUM INTO '$DIR/lists.tmp';" &&
-	sql $DIR/lists.tmp "DELETE FROM gravity; DELETE FROM antigravity; VACUUM;" &&
-	mv $DIR/lists.tmp $SAVED && own $SAVED && echo "$s" > $DIR/saved.md5 && own $DIR/saved.md5
+	if sql $DB "VACUUM INTO '$DIR/lists.tmp';" &&
+		sql $DIR/lists.tmp "DELETE FROM gravity; DELETE FROM antigravity; VACUUM;" &&
+		mv $DIR/lists.tmp $SAVED; then
+		own $SAVED && echo "$s" > $DIR/saved.md5 && own $DIR/saved.md5
+	else
+		rm -f $DIR/lists.tmp
+		return 1
+	fi
 }
 
 reloadlists() {
@@ -86,8 +91,16 @@ gravity() {
 	prepare
 	exec 9>>$DIR/gravity.lock
 	flock -n 9 || { echo "gravity is already being updated"; return 1; }
+	# Guard tmpfs (RAM): rebuilding gravity.db alongside the active DB needs
+	# ~25-35 MiB peak. Refuse cleanly instead of filling /tmp and wedging ubus/uci.
+	avail_kb=$(df -k "$DIR" 2>/dev/null | awk 'NR==2 { print $4 }')
+	if [ -n "$avail_kb" ] && [ "$avail_kb" -lt 32768 ] 2>/dev/null; then
+		echo "not enough free RAM in $DIR (${avail_kb} KiB free, need 32768 KiB)"
+		return 1
+	fi
 	old=$DB; [ -s $old ] || old=$SAVED
 	new=$DB.new
+	trap 'rm -f "$new" "$DIR/list.tmp"' EXIT INT TERM
 	new_db $new $old || { echo "cannot create $new"; return 1; }
 	att=; [ -s "$old" ] && att="ATTACH '$old' AS old;"
 	sql $new "SELECT id, type, address FROM adlist WHERE enabled = 1 AND type IN (0, 1);" |
@@ -117,6 +130,7 @@ gravity() {
 		('abp_domains', (SELECT EXISTS (SELECT 1 FROM gravity WHERE domain LIKE '||%')));" || return 1
 	own $new
 	mv $new $DB	# FTL reloads when the file is replaced
+	trap - EXIT INT TERM
 	save
 	echo "  $(count) domains on the lists"
 }
@@ -136,6 +150,7 @@ housekeep() {
 	for f in $DIR/pihole.log $DIR/FTL.log $DIR/webserver.log; do
 		[ "$(wc -c < $f 2>/dev/null)" -gt 1048576 ] 2>/dev/null && : > $f
 	done
+	[ "$(wc -c < /tmp/pihole-apply.log 2>/dev/null)" -gt 262144 ] 2>/dev/null && : > /tmp/pihole-apply.log
 	return 0
 }
 
@@ -143,6 +158,10 @@ housekeep() {
 # lists added in the Pi-hole admin are left alone. True if they changed.
 sync_lists() {
 	want="$(uci -q get pihole.main.preset)"
+	case "$want" in
+		light|multi|pro|pro.plus|ultimate) ;;
+		*) want=multi ;;
+	esac
 	[ "$(uci -q get pihole.main.tif)" = 1 ] && want="$want tif.mini"
 	urls=; for p in $want; do urls="$urls,'$HAGEZI/$p.txt'"; done
 	urls=${urls#,}
@@ -181,14 +200,20 @@ dnsmasq_port() {
 }
 
 ftl_config() {
-	eval "$(ipcalc.sh "$(uci -q get network.lan.ipaddr)" $(uci -q get network.lan.netmask))"
+	local lan_ip lan_mask NETWORK="" PREFIX=""
+	lan_ip=$(uci -q get network.lan.ipaddr)
+	lan_mask=$(uci -q get network.lan.netmask)
+	if [ -n "$lan_ip" ] && [ -n "$lan_mask" ]; then
+		eval "$(ipcalc.sh "$lan_ip" "$lan_mask" 2>/dev/null)"
+	fi
 	# bridge mode: the clients sit on the main router's network, not ours
 	listen=LOCAL
 	uci -q get network.ontbridge >/dev/null && listen=ALL
 	# device names: our LAN from our dnsmasq, plus any revserver from uci
 	# ("true,192.168.0.0/24,192.168.100.2#5354,am": the main router's leases)
-	rev="\"true,$NETWORK/$PREFIX,127.0.0.1#$DNSMASQ_PORT,lan\""
-	for r in $(uci -q get pihole.main.revserver); do rev="$rev,\"$r\""; done
+	rev=""
+	[ -n "$NETWORK" ] && [ -n "$PREFIX" ] && rev="\"true,$NETWORK/$PREFIX,127.0.0.1#$DNSMASQ_PORT,lan\""
+	for r in $(uci -q get pihole.main.revserver); do rev="${rev:+$rev,}\"$r\""; done
 	set -- \
 		dns.listeningMode $listen \
 		dns.upstreams "[\"127.0.0.1#$DNSMASQ_PORT\"]" \
@@ -203,7 +228,7 @@ ftl_config() {
 		files.log.ftl $DIR/FTL.log \
 		files.log.webserver $DIR/webserver.log \
 		files.log.dnsmasq $DIR/pihole.log \
-		database.maxDBdays 2 \
+		database.maxDBdays 1 \
 		dns.specialDomains.iCloudPrivateRelay "$(strict && echo true || echo false)" \
 		misc.dnsmasq_lines "$(nohost_lines)"
 	while [ $# -gt 1 ]; do

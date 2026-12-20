@@ -1,0 +1,135 @@
+{
+  "generated_at_utc": "2026-12-20T11:27:48.301460+00:00",
+  "single_pass_verified": true,
+  "api_call_count": 1,
+  "concatenated_chunks": false,
+  "provider": "Google Gemini Generative Language API",
+  "model": "gemini-3.8-flash-tts",
+  "model_version": "gemini-3.8-flash-tts",
+  "voice_name": "Leda",
+  "language": "ms-MY",
+  "response_id": "pLsna5WmJrHG694P973cwAc",
+  "finish_reason": "STOP",
+  "api_key_env_used": "GEMINI_API_KEY",
+  "usage_metadata": {
+    "promptTokenCount": 194,
+    "candidatesTokenCount": 1350,
+    "totalTokenCount": 1544,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 194
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "AUDIO",
+        "tokenCount": 1350
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "script_path": "video-studio/narasi.txt",
+  "script_word_count": 101,
+  "script_sha256": "4e1201046308ff6fe3a8ad0833f994ab53e9309e4e178312c793bf5fea09dd9f",
+  "raw_audio": {
+    "path": "video-studio/audio/voiceover-raw.wav",
+    "mime_type": "audio/wav",
+    "sample_rate_hz": 24000,
+    "channels": 1,
+    "duration_sec": 54.0,
+    "bytes": 2599760,
+    "sha256": "0d8bb27bee889de5155976aa9bc855630a40ecdcbe7ca9eb98f370c2fd97a251",
+    "loudness_input_i_lufs": "-12.77",
+    "loudness_input_tp_dbtp": "-0.13"
+  },
+  "normalized_audio": {
+    "path": "video-studio/audio/voiceover-16lufs.wav",
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "duration_sec": 54.0,
+    "bytes": 10368078,
+    "sha256": "c85699a08a03209fd195fe383491af001ec37fbdd11630220abf09781f85792a",
+    "target_lufs": -16.0,
+    "measured_i_lufs": "-16.01",
+    "measured_tp_dbtp": "-3.36",
+    "measured_lra_lu": "2.80"
+  },
+  "detected_pauses_sec": [
+    {
+      "start": 1.713104,
+      "end": 2.080646,
+      "duration": 0.367542
+    },
+    {
+      "start": 6.342729,
+      "end": 7.026458,
+      "duration": 0.683729
+    },
+    {
+      "start": 16.337917,
+      "end": 17.343583,
+      "duration": 1.005667
+    },
+    {
+      "start": 24.733292,
+      "end": 25.022937,
+      "duration": 0.289646
+    },
+    {
+      "start": 27.277146,
+      "end": 28.420229,
+      "duration": 1.143083
+    },
+    {
+      "start": 32.964396,
+      "end": 33.234333,
+      "duration": 0.269937
+    },
+    {
+      "start": 34.860563,
+      "end": 35.5845,
+      "duration": 0.723938
+    },
+    {
+      "start": 36.604563,
+      "end": 36.895021,
+      "duration": 0.290458
+    },
+    {
+      "start": 38.146479,
+      "end": 38.514,
+      "duration": 0.367521
+    },
+    {
+      "start": 39.997396,
+      "end": 40.387896,
+      "duration": 0.3905
+    },
+    {
+      "start": 41.767667,
+      "end": 42.181562,
+      "duration": 0.413896
+    },
+    {
+      "start": 43.606604,
+      "end": 43.956187,
+      "duration": 0.349583
+    },
+    {
+      "start": 44.501958,
+      "end": 44.828167,
+      "duration": 0.326208
+    },
+    {
+      "start": 46.252938,
+      "end": 47.242583,
+      "duration": 0.989646
+    },
+    {
+      "start": 49.692708,
+      "end": 49.996271,
+      "duration": 0.303563
+    }
+  ]
+}

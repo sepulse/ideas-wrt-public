@@ -1,0 +1,78 @@
+<template>
+<div id="root" class="scene" data-composition-id="stability" data-width="1920" data-height="1080" style="background:var(--paper)" data-layout-allow-overflow data-layout-allow-overlap>
+  <div class="right-band"></div>
+
+  <div class="tag t-left" style="left:110px;top:115px;color:var(--pine)">Kestabilan Jangka Panjang</div>
+  <div class="head h-left" style="left:106px;top:185px;width:830px;font-size:84px;color:var(--ink)">
+    <span>OpenWrt bersih,</span><br>
+    <strong style="color:var(--pine)">bebas tergendala.</strong>
+  </div>
+
+  <div class="cards">
+    <div class="scard c1">
+      <h3>Pangkalan OpenWrt Kemas</h3>
+      <p>Ringan dan telus — tanpa proses berat atau iklan tersembunyi.</p>
+    </div>
+    <div class="scard c2">
+      <h3>Perlindungan Memori Pintar</h3>
+      <p>RAM 512 MB &amp; 65,536 conntrack — elak router kaku atau OOM.</p>
+    </div>
+    <div class="scard c3">
+      <h3>Pemulihan Dwi-Bank Selamat</h3>
+      <p>Bank asal TM Unifi kekal utuh dan boleh dipulih bila-bila masa.</p>
+    </div>
+  </div>
+
+  <div class="tag t-right" style="left:1065px;top:115px;color:var(--pine)">Profil ISP Malaysia Sedia Guna</div>
+  <div class="sub s-right" style="left:1065px;top:175px;width:745px;font-size:30px;color:var(--secondary)">
+    Pilih penyedia gentian anda — VLAN &amp; PPPoE sedia dikonfigurasi.
+  </div>
+
+  <div class="isp-list">
+    <div class="isp-row active r1">
+      <div class="isp-name">TM Unifi Fibre</div>
+      <div class="isp-meta">PPPoE · VLAN 500</div>
+    </div>
+    <div class="isp-row r2">
+      <div class="isp-name">Maxis Fibre</div>
+      <div class="isp-meta">PPPoE · VLAN 621 / 11</div>
+    </div>
+    <div class="isp-row r3">
+      <div class="isp-name">CelcomDigi Fibre</div>
+      <div class="isp-meta">PPPoE · VLAN 623 / 629</div>
+    </div>
+    <div class="isp-row r4">
+      <div class="isp-name">TIME Broadband</div>
+      <div class="isp-meta">PPPoE · Tanpa Tag / 499</div>
+    </div>
+    <div class="isp-row r5">
+      <div class="isp-name">Allo &amp; Astro Fibre</div>
+      <div class="isp-meta">DHCP / PPPoE Sedia Ada</div>
+    </div>
+  </div>
+
+  <div class="isp-note">
+    Termasuk sokongan DNS tersuai (Cloudflare, Quad9, NextDNS) dan mod AP / Bridge.
+  </div>
+
+  <div class="cover"></div>
+  <div class="wipe"></div>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+  const a = (s, f, t, at) => tl.fromTo("#stability " + s.split(",").join(", #stability "), f, t, at);
+
+  a(".cover", { scaleY: 1 }, { scaleY: 0, duration: 0.45 }, 0);
+  a(".t-left", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45 }, 0.25);
+  a(".h-left span, .h-left strong", { y: 42, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.16 }, 0.45);
+  a(".scard", { x: -55, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, stagger: 0.45 }, 1.15);
+
+  a(".t-right, .s-right", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.14 }, 4.55);
+  a(".isp-row", { x: 70, opacity: 0 }, { x: 0, opacity: 1, duration: 0.48, stagger: 0.36 }, 5.3);
+  a(".isp-note", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5 }, 8.1);
+  a(".r1", { scale: 1 }, { scale: 1.02, duration: 0.45, repeat: 1, yoyo: true, ease: "sine.inOut" }, 9.2);
+  a(".wipe", { scaleY: 0 }, { scaleY: 1, duration: 0.45, ease: "power3.inOut" }, 10.55);
+
+  window.__timelines["stability"] = tl;
+</script>
+</template>

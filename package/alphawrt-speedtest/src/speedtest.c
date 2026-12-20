@@ -49,7 +49,9 @@ static double now(void)
 static void status(const char *state, double progress, const char *err)
 {
 	char tmp[256];
-	snprintf(tmp, sizeof(tmp), "%s.tmp", out);
+	int n = snprintf(tmp, sizeof(tmp), "%s.tmp", out);
+	if (n < 0 || (size_t)n >= sizeof(tmp))
+		return;
 	FILE *f = fopen(tmp, "w");
 	if (!f)
 		return;
@@ -85,8 +87,10 @@ static int dial(const char *hostport, int timeout_ms)
 	*port++ = 0;
 	char *h = host;
 	if (*h == '[') {
-		h++;
-		h[strlen(h) - 1] = 0;
+		char *end = strchr(++h, ']');
+		if (!end)
+			return -1;
+		*end = 0;
 	}
 	struct addrinfo hints = { .ai_socktype = SOCK_STREAM }, *res, *ai;
 	if (getaddrinfo(h, port, &hints, &res))

@@ -6,11 +6,12 @@
 #   flash keep     install it, keeping settings
 #   flash fresh    install it with factory settings
 #   flash restore  restore /tmp/backup.tar.gz, then restart
+#   flash reset    factory reset (firstboot -y) and restart
 
 FW=/tmp/firmware.bin
 BACKUP=/tmp/backup.tar.gz
 
-[ $# -eq 1 ] || { echo "usage: flash test|keep|fresh|restore" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: flash test|keep|fresh|restore|reset" >&2; exit 2; }
 
 check() {
 	[ -f "$FW" ] && [ ! -L "$FW" ] || { echo "No firmware file uploaded." >&2; exit 1; }
@@ -29,6 +30,9 @@ restore)
 	tar -tzf "$BACKUP" >/dev/null 2>&1 || { echo "Not a readable backup." >&2; exit 1; }
 	/sbin/sysupgrade --restore-backup "$BACKUP" || exit 1
 	exec /sbin/reboot ;;
+reset)
+	/sbin/firstboot -y || exit 1
+	exec /sbin/reboot ;;
 *)
-	echo "usage: flash test|keep|fresh|restore" >&2; exit 2 ;;
+	echo "usage: flash test|keep|fresh|restore|reset" >&2; exit 2 ;;
 esac

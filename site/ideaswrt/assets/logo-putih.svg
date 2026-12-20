@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 240" width="650" height="240" role="img" aria-label="Logo Rasmi IDEAS Kuching (Versi Putih / Latar Gelap)">
+  <title>Logo Rasmi IDEAS Kuching (Versi Putih)</title>
+  <desc>Versi putih dan piksel kuning bagi latar belakang gelap untuk Persatuan Inovasi dan Pemerkasaan Digital Kuching (IDEAS Kuching).</desc>
+
+  <!-- Monogram: id (Versi Putih) -->
+  <g id="monogram-id">
+    <rect x="44" y="40" width="34" height="34" fill="#FBB03B"/>
+    <path fill="#FFFFFF" d="
+      M 44,86
+      H 78
+      V 127
+      H 131.86
+      A 31,31 0 0,0 131.86,153
+      H 78
+      V 200
+      H 44
+      Z
+    "/>
+    <path fill="#FFFFFF" d="
+      M 186,40
+      H 220
+      V 200
+      H 186
+      V 194.07
+      A 60,60 0 0,1 104.58,163
+      H 139.22
+      A 31,31 0 1,0 139.22,117
+      H 104.58
+      A 60,60 0 0,1 186,85.93
+      Z
+    "/>
+  </g>
+
+  <!-- Nama Ringkas: IDEAS KUCHING -->
+  <g id="wordmark-ideas-kuching" fill="#FFFFFF">
+    <text x="256" y="138"
+      font-family="'Montserrat', 'Poppins', 'Segoe UI', Arial, sans-serif"
+      font-size="84" font-weight="800" letter-spacing="3">IDEAS</text>
+    <text x="260" y="190"
+      font-family="'Montserrat', 'Poppins', 'Segoe UI', Arial, sans-serif"
+      font-size="37" font-weight="700" letter-spacing="13.5">KUCHING</text>
+  </g>
+</svg>

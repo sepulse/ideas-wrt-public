@@ -22,19 +22,24 @@ function sh(cmd) {
 	return out;
 }
 
+function parse_json(s, fallback) {
+	if (!s) return fallback;
+	try { return json(s); } catch (e) { return fallback; }
+}
+
 const running = () => !!sh('pidof alphawrt-speedtest');
 
 function servers() {
 	const st = stat(LIST);
 	if (!st || time() - st.mtime > 3600) {
 		const raw = sh(`uclient-fetch -q -T 10 -O - '${URL}' 2>/dev/null`);
-		const list = raw ? json(raw) : null;
+		const list = parse_json(raw, null);
 		if (type(list) != 'array' || !length(list)) return null;
 		writefile(LIST, sprintf('%J', map(filter(list, s => match(s.host, HOST)), s => ({
 			id: s.id, host: s.host, sponsor: s.sponsor, name: s.name, country: s.country, distance: s.distance
 		}))));
 	}
-	return json(readfile(LIST) ?? '[]');
+	return parse_json(readfile(LIST), []);
 }
 
 const methods = {
@@ -61,11 +66,11 @@ const methods = {
 	},
 	status: {
 		call: function() {
-			const st = json(readfile(OUT) ?? 'null');
+			const st = parse_json(readfile(OUT), null);
 			if (!st) return { state: running() ? 'select' : 'idle' };
 			const on = running();
 			if (!on && index([ 'done', 'error' ], st.state) < 0) { st.state = 'error'; st.error = 'The test stopped.'; }
-			const s = filter(json(readfile(LIST) ?? '[]'), s => s.host == st.server)[0];
+			const s = filter(parse_json(readfile(LIST), []), s => s.host == st.server)[0];
 			if (s) { st.sponsor = s.sponsor; st.name = s.name; }
 			st.running = on;
 			st.time = stat(OUT)?.mtime;

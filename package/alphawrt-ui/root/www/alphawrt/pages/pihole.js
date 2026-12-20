@@ -26,7 +26,11 @@ export default {
 			h('h1', { class: 'text-2xl font-bold' }, 'Pi-hole'),
 			pi?.web_installed && h('a', { href: `${location.protocol}//${location.hostname}:${pi.admin_port || 8080}${pi.admin_path || '/admin/'}`,
 				target: '_blank', rel: 'noopener', class: 'btn btn-sm btn-outline btn-primary' }, 'Open Pi-hole admin', icon('external', 'size-4'))));
-		if (!pi) return main.append(h('p', { class: 'text-sm opacity-70' }, 'Pi-hole isn’t in this build.'));
+		if (!pi || !pi.available) return main.append(card('shield', 'DNS Ad-Blocking & Pi-hole', badge('off', 'Pi-hole optional'),
+			h('div', { class: 'space-y-3 text-sm' },
+				h('p', { class: 'opacity-80' }, 'Pi-hole is not bundled in the minimal 14 MiB flash profile. You can still block ads, trackers and malware network-wide using built-in DNS Director presets (AdGuard DNS, Quad9 Secure, Cloudflare for Families or encrypted DNSProxy).'),
+				h('div', { class: 'card-actions justify-end' },
+					h('a', { href: '#/wan', class: 'btn btn-primary btn-sm' }, 'Open DNS Director', icon('chevron', 'size-4'))))));
 		main.append(h('div', { class: 'grid gap-4 lg:grid-cols-2 items-start' },
 			pi.enabled && pi.running ? this.today(stats) : null,
 			this.settings(pi, piPresets?.presets || [], st.mode == 'bridge')));
@@ -77,11 +81,11 @@ export default {
 			if (pi.blocking == 'enabled') {
 				pauseCtl = h('div', { class: 'flex flex-wrap items-center justify-between gap-2' },
 					h('span', { class: 'text-sm opacity-70' }, 'Pause blocking'),
-					h('div', { class: 'join' },
+					h('div', { class: 'flex flex-wrap gap-1' },
 						[ [ 5, '5 min' ], [ 15, '15 min' ], [ 60, '1 hour' ] ].map(([ m, lbl ]) =>
 							h('button', {
 								type: 'button',
-								class: 'btn btn-sm join-item',
+								class: 'btn btn-sm btn-outline',
 								onclick: async () => {
 									const r = await call('alphawrt-pihole', 'pause', { minutes: m }).catch(e => ({ error: e.message }));
 									if (r.error) return toast('bad', r.error);

@@ -21,12 +21,14 @@ const navGeneral = () => [
 	[ 'system', advanced ? t('nav_system') : 'Router', advanced ? 'system' : 'box' ]
 ];
 const navAdvanced = () => [
+	[ 'tools', t('nav_tools'), 'activity' ],
+	[ 'pihole', t('nav_pihole'), 'shield' ],
 	[ 'fibre', t('nav_fibre'), 'fibre' ],
 	[ 'vpn', t('nav_vpn'), 'vpn' ]
 ];
 const allNav = () => [ ...navGeneral(), ...(advanced ? navAdvanced() : []) ];
 let advanced = sessionStorage.getItem('ideas-advanced') == '1';
-const PAGES = [ 'lan', 'wan', 'home', 'fibre', 'wifi', 'devices', 'network', 'system', 'vpn', 'setup' ];
+const PAGES = [ 'lan', 'wan', 'home', 'fibre', 'wifi', 'devices', 'network', 'system', 'vpn', 'setup', 'tools', 'pihole' ];
 
 document.documentElement.lang = getLang();
 const app = document.getElementById('app');
@@ -277,7 +279,7 @@ async function show() {
 	} else app.replaceChildren(shell(page == 'manual' ? 'setup' : page, main));
 	window.scrollTo(0, 0);
 	try {
-		if (!advanced && (page == 'manual' || navAdvanced().some(([ id ]) => id == page))) {
+		if (!advanced && (page == 'manual' || navAdvanced().some(([ id ]) => id == page && id != 'pihole'))) {
 			spinner.remove();
 			document.title = t('sec_advanced') + ' · IDEAS WRT';
 			return advancedPrompt(main, page);

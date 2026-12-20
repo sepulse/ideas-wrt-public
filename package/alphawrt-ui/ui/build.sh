@@ -25,6 +25,7 @@ Darwin-arm64)   TW=tailwindcss-macos-arm64 TWSUM=cdf646702987a743464dff4d9c60fd4
 Darwin-x86_64)  TW=tailwindcss-macos-x64   TWSUM=7922e0953f2110c05976e3bf58f14e643d90427575e766b7d433f5f80cbee7e1 ;;
 Linux-x86_64)   TW=tailwindcss-linux-x64   TWSUM=dc61b3ac6b8c9ca874c0cc4c57b2409791a64c5540404ca5f5367360babc313a ;;
 Linux-aarch64)  TW=tailwindcss-linux-arm64 TWSUM=55fd0b241214eff3de1e8ee4f22796662f2d2e7a49bcfca7477cfd0bac398195 ;;
+MINGW64_NT*-x86_64|MSYS_NT*-x86_64) TW=tailwindcss-windows-x64.exe TWSUM=e0e260ce048014e9268f6237ff18f8ccf02cef521cbd0ae04e82c2cdf7aa3955 ;;
 *) echo "build.sh: no pinned Tailwind binary for $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
 

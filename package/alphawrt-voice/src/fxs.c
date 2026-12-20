@@ -326,8 +326,11 @@ static void dial(void *arg)
 
 static void digit_release(void *arg)
 {
-	struct call *call = arg;
-	call_send_digit(call, KEYCODE_REL);
+	struct ua *ua = line_ua();
+	struct call *call = ua ? ua_find_call_state(ua, CALL_STATE_ESTABLISHED) : NULL;
+	(void)arg;
+	if (call)
+		call_send_digit(call, KEYCODE_REL);
 }
 
 static void line_changed(void)
@@ -344,6 +347,7 @@ static void line_changed(void)
 	fxs.ndigits = 0;
 
 	if (!fxs.offhook) {
+		tmr_cancel(&fxs.tmr_rel);
 		tone(&TONE_OFF);
 		if (ua && ua_call(ua))
 			ua_hangup(ua, NULL, 0, NULL);
@@ -368,7 +372,7 @@ static void got_digit(char d)
 		return;
 	if (call) {
 		call_send_digit(call, d);
-		tmr_start(&fxs.tmr_rel, 100, digit_release, call);
+		tmr_start(&fxs.tmr_rel, 100, digit_release, NULL);
 		return;
 	}
 	if (ua && ua_call(ua))
@@ -427,6 +431,7 @@ static void event_handler(enum ua_event ev, struct bevent *event, void *arg)
 		break;
 	case UA_EVENT_CALL_CLOSED:
 		info("fxs: call ended: %s\n", bevent_get_text(event));
+		tmr_cancel(&fxs.tmr_rel);
 		ring(false);
 		if (fxs.offhook)
 			tone(&TONE_BUSY);
@@ -459,6 +464,8 @@ static const struct cmd cmdv[] = {
 };
 
 /* --- module --- */
+
+static int module_close(void);
 
 static int module_init(void)
 {
@@ -494,13 +501,16 @@ static int module_init(void)
 	err |= auplay_register(&fxs.auplay, baresip_auplayl(), "fxs", play_alloc);
 	err |= bevent_register(event_handler, NULL);
 	err |= cmd_register(baresip_commands(), cmdv, RE_ARRAY_SIZE(cmdv));
-	if (err)
+	if (err) {
+		module_close();
 		return ENOMEM;
+	}
 
 	re_atomic_rlx_set(&fxs.run, true);
 	err = thrd_create(&fxs.thread, io_thread, NULL);
 	if (err) {
 		re_atomic_rlx_set(&fxs.run, false);
+		module_close();
 		return err;
 	}
 	/* the handset may already be up */

@@ -1,0 +1,78 @@
+<template>
+<div id="root" class="scene" data-composition-id="hook" data-width="1920" data-height="1080" style="background:var(--pine)" data-layout-allow-overflow data-layout-allow-overlap>
+  <div class="panel-r"></div>
+
+  <svg class="router-art" style="left:1080px;top:155px" width="700" height="720" viewBox="0 0 700 720">
+    <circle cx="350" cy="355" r="285" fill="#103f42" opacity="0.55"/>
+    <g class="waves" fill="none" stroke-linecap="round" stroke-width="18">
+      <path class="w3" d="M170 250 A255 255 0 0 1 530 250" stroke="#356063"/>
+      <path class="w2" d="M225 305 A175 175 0 0 1 475 305" stroke="#c8e1da" opacity="0.5"/>
+      <path class="w1" d="M282 362 A96 96 0 0 1 418 362" stroke="#fbb03b"/>
+    </g>
+    <g class="warn">
+      <circle cx="495" cy="195" r="56" fill="#fbb03b"/>
+      <rect x="488" y="162" width="14" height="40" rx="7" fill="#061e20"/>
+      <circle cx="495" cy="221" r="9" fill="#061e20"/>
+    </g>
+    <g class="unit">
+      <rect x="200" y="340" width="22" height="145" rx="11" fill="#d2ddd6"/>
+      <rect x="478" y="340" width="22" height="145" rx="11" fill="#d2ddd6"/>
+      <rect x="145" y="455" width="410" height="110" rx="26" fill="#fffdf8"/>
+      <rect x="145" y="530" width="410" height="35" rx="14" fill="#e3f2ed"/>
+      <circle cx="215" cy="500" r="10" fill="#103f42"/>
+      <circle cx="255" cy="500" r="10" fill="#d94f3d" class="led-err"/>
+      <circle cx="295" cy="500" r="10" fill="#fbb03b" class="led-warn"/>
+      <rect x="355" y="492" width="140" height="16" rx="8" fill="#d2ddd6"/>
+    </g>
+    <g class="reboot-tag">
+      <rect x="180" y="602" width="340" height="62" rx="31" fill="#103f42" stroke="#356063" stroke-width="2"/>
+      <text x="350" y="643" text-anchor="middle" fill="#ffd079" font-family="DM, sans-serif" font-size="28" font-weight="650">Perlu mula semula?</text>
+    </g>
+  </svg>
+
+  <div class="tag" style="left:140px;top:185px;color:#c8e1da">Firmware asal TM Unifi</div>
+
+  <div class="head h1" style="left:136px;top:275px;width:840px;color:#fffdf8">
+    <span>Wi-Fi rumah</span><br>
+    <span>kerap</span>&nbsp;<strong>terputus?</strong>
+  </div>
+
+  <div class="sub s1" style="left:140px;top:510px;width:780px;color:#c8e1da">
+    Router asal asyik perlahan, panas,<br>dan terpaksa dimulakan semula.
+  </div>
+
+  <div class="chips">
+    <div class="chip c1"><span class="dot"></span>Talian perlahan</div>
+    <div class="chip c2"><span class="dot"></span>Restart berkala</div>
+    <div class="chip c3"><span class="dot"></span>Kawalan terhad</div>
+  </div>
+
+  <svg class="bridge" style="left:140px;top:762px" width="820" height="120" viewBox="0 0 820 120">
+    <path d="M0 24 H540 Q580 24 580 64 V72 Q580 96 620 96 H770" fill="none" stroke="#fbb03b" stroke-width="8" pathLength="1" stroke-dasharray="1"/>
+    <rect class="px" x="770" y="76" width="38" height="38" fill="#fbb03b"/>
+  </svg>
+
+  <div class="wipe"></div>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+  const a = (s, f, t, at) => tl.fromTo("#hook " + s.split(",").join(", #hook "), f, t, at);
+
+  a(".panel-r", { x: 180, opacity: 0 }, { x: 0, opacity: 1, duration: 0.75 }, 0);
+  a(".tag", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5 }, 0.15);
+  a(".h1 span", { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, stagger: 0.14 }, 0.3);
+  a(".h1 strong", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.58 }, 0.78);
+  a(".unit", { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7 }, 0.25);
+  a(".w1,.w2,.w3", { scale: 0.7, opacity: 0, transformOrigin: "50% 80%" }, { scale: 1, opacity: 1, duration: 0.55, stagger: 0.16 }, 0.7);
+  a(".warn", { scale: 0, rotation: -18, transformOrigin: "50% 50%" }, { scale: 1, rotation: 0, duration: 0.5, ease: "back.out(1.8)" }, 1.25);
+  a(".led-err", { opacity: 1 }, { opacity: 0.2, duration: 0.35, repeat: 6, yoyo: true, ease: "sine.inOut" }, 1.5);
+  a(".s1", { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6 }, 2.35);
+  a(".chip", { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.16 }, 3.15);
+  a(".reboot-tag", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5 }, 4.15);
+  a(".bridge path", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.0, ease: "power2.inOut" }, 4.25);
+  a(".bridge .px", { scale: 0, transformOrigin: "50% 50%" }, { scale: 1, duration: 0.35, ease: "back.out(2)" }, 5.15);
+  a(".wipe", { scaleY: 0 }, { scaleY: 1, duration: 0.45, ease: "power3.inOut" }, 6.7);
+
+  window.__timelines["hook"] = tl;
+</script>
+</template>

@@ -16,7 +16,9 @@ start_service() {
 	# procd hands capabilities only to ujail; with no mounts it makes no
 	# filesystem jail, just drops to the pihole user keeping them (port 53)
 	procd_add_jail pihole-FTL
-	procd_set_param respawn
+	# Never give up permanently: repeated restarts during list/config updates
+	# would otherwise hit procd's default 5-retry cap and leave the LAN without DNS.
+	procd_set_param respawn 3600 5 0
 	procd_close_instance
 }
 

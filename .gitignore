@@ -9,3 +9,9 @@
 __pycache__/
 .DS_Store
 /voip/
+# video studio caches and regenerable intermediates (final media lives in site/ideaswrt/media/)
+/video-studio/.hyperframes/
+/video-studio/qa/
+/video-studio/renders/
+/video-studio/assets/adunan.wav
+/video-studio/audio/voiceover-16lufs.wav

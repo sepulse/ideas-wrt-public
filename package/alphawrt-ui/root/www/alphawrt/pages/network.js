@@ -5,6 +5,7 @@
  * Home lab.
  */
 import { dnsSettings } from '../lib/dns.js';
+import { sqmSettings } from '../lib/sqm.js';
 import { wanSettings, apSettings, linkStatus, overlaps } from '../lib/interfaces.js';
 import { t, tr } from '../lib/i18n.js';
 import { h, sections, icon, card, badge, field, choice, toggle, modal, busy, toast, redraw, fmtTime } from '../lib/ui.js';
@@ -22,7 +23,7 @@ export default {
 	get title() { return t('nav_network'); },
 
 	async render(main, { page, advanced, switchMode }) {
-		await uci.load('network', 'dhcp', 'dnsproxy', 'firewall', 'alphawrt');
+		await uci.load('network', 'dhcp', 'dnsproxy', 'firewall', 'alphawrt', 'sqm');
 		const ap = routerMode() == 'ap', bridge = routerMode() == 'bridge';
 		const ifaces = (await maybe('network.interface', 'dump')).interface || [];
 		const wan = page == 'wan', title = wan ? 'Internet (WAN)' : tr('Local network (LAN)', 'Rangkaian setempat (LAN)');
@@ -34,14 +35,26 @@ export default {
 		const basic = h('div', { class: 'interface-layout' }, config, linkStatus(live, wan, ap, bridge));
 		if (!wan && (!advanced || ap)) return main.append(basic);
 		if (wan) {
+			const pi = await maybe('alphawrt-pihole', 'status', {}, null);
+			const dnsCards = [ dnsSettings({ ap, bridge, live }) ];
+			if (pi?.available) {
+				dnsCards.push(card('shield', 'Pi-hole Ad-Blocking',
+					pi.enabled && pi.running ? badge('ok', pi.blocking == 'disabled' ? tr('Paused', 'Dijeda') : tr('Blocking', 'Menyekat')) : badge('off', tr('Off', 'Mati')),
+					h('p', { class: 'text-sm opacity-80' }, tr('Manage Pi-hole Hagezi blocklists, 24h query analytics, and temporary pause controls.',
+						'Urus senarai sekat Pi-hole Hagezi, statistik 24 jam dan jeda sementara.')),
+					[ tr('Open Pi-hole', 'Buka Pi-hole'), '#/pihole' ]));
+			}
 			const groups = [
 				[ tr('Connection', 'Sambungan'), basic ],
-				[ 'DNS', dnsSettings({ ap, bridge, live }) ]
+				[ tr('DNS & Ad-Block', 'DNS & Sekatan'), ...dnsCards ]
 			];
 			if (advanced && !ap && !bridge) {
 				const flood = await maybe('alphawrt-synproxy', 'status', {}, null);
-				groups.push([ 'IPv6', this.ipv6(bridge, ifaces) ],
-					[ tr('Port forwarding', 'Pemajuan port'), this.forwards(bridge, flood) ]);
+				groups.push(
+					[ 'QoS / SQM', sqmSettings({ ap, bridge, live }) ],
+					[ 'IPv6', this.ipv6(bridge, ifaces) ],
+					[ tr('Port forwarding', 'Pemajuan port'), this.forwards(bridge, flood) ]
+				);
 			}
 			main.append(sections(title, groups));
 		} else {

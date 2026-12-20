@@ -1,0 +1,235 @@
+{
+  "heard_transcript": "Wi-Fi rumah kerap terputus, atau router asal TM Unifi asyik perlahan dan perlu dimulakan semula? Perkenalkan IDEAS WRT oleh IDEAS Kuching, firmware sumber terbuka untuk Skyworth GN630V AX3000 putih. Dibina atas OpenWrt bersih dengan perlindungan memori pintar, serta profil ISP Malaysia sedia guna seperti Unifi, Maxis, CelcomDigi dan TIME. Antara muka moden yang mesra pengguna seperti TP-Link dan ASUS, kemas, pantas, dan mudah difahami. Untuk kuasa tambahan, nikmati Peta Rangkaian, Pemantau Trafik masa nyata, SQM anti-bufferbloat, sekatan iklan Pi-hole, diagnostik, dan WireGuard VPN. Sedia dalam beberapa minit melalui Quick Setup. Layari ideaskuching dot org slash ideas WRT hari ini.",
+  "quality_notes": "Clear, professional, and well-paced Malay narration. Technical acronyms and brand names (IDEAS WRT, TM Unifi, Skyworth GN630V AX3000, OpenWrt, TP-Link, ASUS, SQM, Pi-hole, WireGuard VPN, ideaskuching.org/ideaswrt) are articulated accurately and naturally. No extraneous prompt instructions were read aloud, and tone remains consistently engaging throughout.",
+  "extra_prompt_read_aloud": false,
+  "tone_consistent": true,
+  "beats": [
+    {
+      "id": "hook",
+      "start_sec": 0.0,
+      "end_sec": 6.34,
+      "text": "Wi-Fi rumah kerap terputus, atau router asal TM Unifi asyik perlahan dan perlu dimulakan semula?"
+    },
+    {
+      "id": "intro",
+      "start_sec": 7.03,
+      "end_sec": 16.34,
+      "text": "Perkenalkan IDEAS WRT oleh IDEAS Kuching — firmware sumber terbuka untuk Skyworth GN630V AX3000 putih."
+    },
+    {
+      "id": "stability",
+      "start_sec": 17.35,
+      "end_sec": 27.28,
+      "text": "Dibina atas OpenWrt bersih dengan perlindungan memori pintar, serta profil ISP Malaysia sedia guna seperti Unifi, Maxis, CelcomDigi dan TIME."
+    },
+    {
+      "id": "ui",
+      "start_sec": 28.42,
+      "end_sec": 34.86,
+      "text": "Antara muka moden yang mesra pengguna seperti TP-Link dan ASUS — kemas, pantas, dan mudah difahami."
+    },
+    {
+      "id": "features",
+      "start_sec": 35.59,
+      "end_sec": 46.25,
+      "text": "Untuk kuasa tambahan, nikmati Peta Rangkaian, Pemantau Trafik masa nyata, SQM anti-bufferbloat, sekatan iklan Pi-hole, diagnostik, dan WireGuard VPN."
+    },
+    {
+      "id": "cta",
+      "start_sec": 47.24,
+      "end_sec": 54.16,
+      "text": "Sedia dalam beberapa minit melalui Quick Setup. Layari ideaskuching.org/ideaswrt hari ini."
+    }
+  ],
+  "captions": [
+    {
+      "start_sec": 0.0,
+      "end_sec": 1.9,
+      "lines": [
+        "Wi-Fi rumah kerap terputus,"
+      ]
+    },
+    {
+      "start_sec": 1.95,
+      "end_sec": 6.34,
+      "lines": [
+        "atau router asal TM Unifi asyik perlahan",
+        "dan perlu dimulakan semula?"
+      ]
+    },
+    {
+      "start_sec": 7.03,
+      "end_sec": 11.2,
+      "lines": [
+        "Perkenalkan IDEAS WRT",
+        "oleh IDEAS Kuching —"
+      ]
+    },
+    {
+      "start_sec": 11.25,
+      "end_sec": 16.34,
+      "lines": [
+        "firmware sumber terbuka untuk",
+        "Skyworth GN630V AX3000 putih."
+      ]
+    },
+    {
+      "start_sec": 17.35,
+      "end_sec": 21.27,
+      "lines": [
+        "Dibina atas OpenWrt bersih",
+        "dengan perlindungan memori pintar,"
+      ]
+    },
+    {
+      "start_sec": 21.54,
+      "end_sec": 27.28,
+      "lines": [
+        "serta profil ISP Malaysia sedia guna",
+        "seperti Unifi, Maxis, CelcomDigi dan TIME."
+      ]
+    },
+    {
+      "start_sec": 28.42,
+      "end_sec": 32.96,
+      "lines": [
+        "Antara muka moden yang mesra pengguna",
+        "seperti TP-Link dan ASUS —"
+      ]
+    },
+    {
+      "start_sec": 33.24,
+      "end_sec": 34.86,
+      "lines": [
+        "kemas, pantas, dan mudah difahami."
+      ]
+    },
+    {
+      "start_sec": 35.59,
+      "end_sec": 40.0,
+      "lines": [
+        "Untuk kuasa tambahan, nikmati Peta Rangkaian,",
+        "Pemantau Trafik masa nyata,"
+      ]
+    },
+    {
+      "start_sec": 40.39,
+      "end_sec": 43.61,
+      "lines": [
+        "SQM anti-bufferbloat,",
+        "sekatan iklan Pi-hole,"
+      ]
+    },
+    {
+      "start_sec": 43.96,
+      "end_sec": 46.25,
+      "lines": [
+        "diagnostik, dan WireGuard VPN."
+      ]
+    },
+    {
+      "start_sec": 47.24,
+      "end_sec": 49.69,
+      "lines": [
+        "Sedia dalam beberapa minit",
+        "melalui Quick Setup."
+      ]
+    },
+    {
+      "start_sec": 50.0,
+      "end_sec": 54.0,
+      "lines": [
+        "Layari ideaskuching.org/ideaswrt",
+        "hari ini."
+      ]
+    }
+  ],
+  "audio_duration_sec": 54.1617,
+  "silences_sec": [
+    {
+      "start": 1.714,
+      "end": 2.156,
+      "duration": 0.442
+    },
+    {
+      "start": 6.344,
+      "end": 7.027,
+      "duration": 0.684
+    },
+    {
+      "start": 16.339,
+      "end": 17.345,
+      "duration": 1.006
+    },
+    {
+      "start": 21.273,
+      "end": 21.543,
+      "duration": 0.269
+    },
+    {
+      "start": 24.734,
+      "end": 25.024,
+      "duration": 0.29
+    },
+    {
+      "start": 25.583,
+      "end": 25.801,
+      "duration": 0.218
+    },
+    {
+      "start": 27.277,
+      "end": 28.421,
+      "duration": 1.144
+    },
+    {
+      "start": 32.965,
+      "end": 33.235,
+      "duration": 0.27
+    },
+    {
+      "start": 34.855,
+      "end": 35.586,
+      "duration": 0.73
+    },
+    {
+      "start": 36.605,
+      "end": 36.896,
+      "duration": 0.291
+    },
+    {
+      "start": 38.146,
+      "end": 38.515,
+      "duration": 0.369
+    },
+    {
+      "start": 39.998,
+      "end": 40.389,
+      "duration": 0.391
+    },
+    {
+      "start": 41.768,
+      "end": 42.182,
+      "duration": 0.415
+    },
+    {
+      "start": 43.607,
+      "end": 43.957,
+      "duration": 0.35
+    },
+    {
+      "start": 44.503,
+      "end": 44.829,
+      "duration": 0.326
+    },
+    {
+      "start": 46.254,
+      "end": 47.243,
+      "duration": 0.99
+    },
+    {
+      "start": 49.693,
+      "end": 49.997,
+      "duration": 0.305
+    }
+  ]
+}

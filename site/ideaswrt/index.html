@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="ms-MY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDEAS WRT | Panduan Firmware Terbuka Skyworth GN630V — IDEAS Kuching</title>
+  <meta name="description" content="Panduan lengkap IDEAS WRT (Public Edition) daripada IDEAS Kuching untuk router Skyworth GN630V AX3000 putih (Airoha EN7523): kelebihan kestabilan berbanding firmware asal TM Unifi, ciri gaya Asuswrt-Merlin, profil ISP Malaysia, pemasangan dan pemulihan.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#073f35">
+  <link rel="canonical" href="https://ideaskuching.org/ideaswrt/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ms_MY">
+  <meta property="og:site_name" content="IDEAS Kuching">
+  <meta property="og:title" content="IDEAS WRT | Firmware Stabil untuk Skyworth GN630V AX3000">
+  <meta property="og:description" content="Firmware terbuka berasaskan OpenWrt daripada IDEAS Kuching: lebih stabil daripada firmware asal TM Unifi, antara muka mesra pengguna, SQM Cake, Pi-hole, WireGuard dan profil ISP Malaysia.">
+  <meta property="og:url" content="https://ideaskuching.org/ideaswrt/">
+  <meta property="og:image" content="https://ideaskuching.org/ideaswrt/media/ideaswrt-poster.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1920">
+  <meta property="og:image:height" content="1080">
+  <meta property="og:image:alt" content="IDEAS WRT — Panduan firmware terbuka Skyworth GN630V AX3000 oleh IDEAS Kuching">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="IDEAS WRT | Firmware Stabil untuk Skyworth GN630V AX3000">
+  <meta name="twitter:description" content="Panduan rasmi Bahasa Melayu untuk memasang, mengkonfigurasi dan memulihkan IDEAS WRT pada Skyworth GN630V AX3000 putih (EN7523).">
+  <meta name="twitter:image" content="https://ideaskuching.org/ideaswrt/media/ideaswrt-poster.jpg">
+  <link rel="icon" type="image/svg+xml" href="./assets/ikon.svg">
+  <link rel="icon" type="image/png" sizes="48x48" href="./assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./gaya.css">
+  <script defer src="./panduan.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://ideaskuching.org/ideaswrt/#webpage",
+        "url": "https://ideaskuching.org/ideaswrt/",
+        "name": "IDEAS WRT | Panduan Firmware Terbuka Skyworth GN630V — IDEAS Kuching",
+        "description": "Panduan rasmi IDEAS WRT Public Edition untuk Skyworth GN630V AX3000 putih (EN7523) oleh Persatuan Inovasi dan Pemerkasaan Digital Kuching.",
+        "inLanguage": "ms-MY",
+        "isPartOf": { "@id": "https://ideaskuching.org/#website" },
+        "about": { "@id": "https://ideaskuching.org/#organization" },
+        "dateModified": "2026-12-20"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "IDEAS Kuching", "item": "https://ideaskuching.org/" },
+          { "@type": "ListItem", "position": 2, "name": "IDEAS WRT", "item": "https://ideaskuching.org/ideaswrt/" }
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "IDEAS WRT Public Edition",
+        "applicationCategory": "NetworkingApplication",
+        "operatingSystem": "OpenWrt (Airoha EN7523 / Skyworth GN630V AX3000)",
+        "softwareVersion": "1.0.0-public-rc1",
+        "url": "https://ideaskuching.org/ideaswrt/",
+        "publisher": {
+          "@type": "NGO",
+          "name": "Persatuan Inovasi dan Pemerkasaan Digital Kuching",
+          "url": "https://ideaskuching.org/"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "MYR"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://ideaskuching.org/ideaswrt/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Adakah IDEAS WRT sesuai untuk Skyworth GN630V hitam (port 2.5G)?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Tidak. IDEAS WRT hanya dibina untuk varian Skyworth GN630V AX3000 berwarna putih dengan empat port LAN 1 Gbps (Airoha EN7523). Jangan flash pada model hitam 2.5G."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Bolehkah saya kembali ke firmware asal TM Unifi?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Boleh. Pemasangan melalui halaman web stok menulis IDEAS WRT ke bank tidak aktif, manakala firmware stok kekal utuh di bank sebelah. Anda boleh kembali melalui arahan alphawrt-bootbank stock dan reboot."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Mengapa IDEAS WRT lebih stabil daripada firmware asal TM Unifi?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "IDEAS WRT dibina di atas pangkalan OpenWrt yang bersih tanpa perisian pembekal yang membebankan RAM, lengkap dengan had memori terkawal, perlindungan OOM, sambungan semula PPPoE yang lebih tahan lasak serta pemulihan automatik 90 saat untuk perubahan rangkaian."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Bolehkah sandaran daripada edisi sekolah dipulihkan ke edisi awam?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Tidak boleh. Edisi awam IDEAS WRT diasingkan sepenuhnya daripada edisi sekolah dan tidak membawa akaun, kunci atau sambungan HQ sekolah."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body id="atas">
+<a href="#utama" class="skip">Langkau ke kandungan utama</a>
+
+<header>
+  <div class="wrap bar">
+    <div class="brand-group">
+      <a class="brand" href="https://ideaskuching.org/" aria-label="Laman utama IDEAS Kuching">
+        <img src="./assets/logo.png" width="128" height="48" alt="IDEAS Kuching">
+      </a>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <a class="brand-sub" href="#atas">IDEAS WRT</a>
+    </div>
+
+    <nav class="desktop" aria-label="Navigasi panduan IDEAS WRT">
+      <a href="#video">Video</a>
+      <a href="#kelebihan">Kelebihan</a>
+      <a href="#antara-muka">Antara Muka</a>
+      <a href="#cara-guna">Cara Guna</a>
+      <a href="#soalan">Soalan Lazim</a>
+      <a href="https://ideaskuching.org/">Laman IDEAS</a>
+    </nav>
+
+    <a class="btn" href="#muat-turun">
+      Muat Turun
+      <svg class="arr" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+    </a>
+
+    <button class="menu" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Buka menu navigasi">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path stroke="currentColor" stroke-width="2" d="M2 5h20M2 12h20M2 19h20"/></svg>
+    </button>
+
+    <details class="fallback">
+      <summary>Menu</summary>
+      <nav aria-label="Menu mudah alih">
+        <a href="#keserasian">Keserasian Model</a>
+        <a href="#video">Video Pengenalan</a>
+        <a href="#kelebihan">Kelebihan vs Stok TM</a>
+        <a href="#antara-muka">Paparan Antara Muka</a>
+        <a href="#cara-guna">Cara Penggunaan</a>
+        <a href="#soalan">Soalan Lazim</a>
+        <a href="#muat-turun">Muat Turun &amp; Sumber</a>
+        <a href="https://ideaskuching.org/">Laman Utama IDEAS Kuching</a>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<dialog id="drawer" aria-label="Menu navigasi">
+  <button class="close" type="button" aria-label="Tutup menu" autofocus>×</button>
+  <nav>
+    <a href="#keserasian">Keserasian Model</a>
+    <a href="#video">Video Pengenalan</a>
+    <a href="#kelebihan">Kelebihan vs Stok TM</a>
+    <a href="#antara-muka">Paparan Antara Muka</a>
+    <a href="#cara-guna">Cara Penggunaan</a>
+    <a href="#soalan">Soalan Lazim</a>
+    <a href="https://ideaskuching.org/">Laman Utama IDEAS Kuching</a>
+    <a class="drawer-cta" href="#muat-turun">Muat Turun &amp; Semakan SHA-256</a>
+  </nav>
+</dialog>
+
+<main id="utama">
+  <!-- HERO -->
+  <section class="hero" aria-labelledby="headline">
+    <div class="wrap grid hero-grid">
+      <div class="hero-copy">
+        <p class="tag">Inisiatif Terbuka · IDEAS Kuching · Edisi Awam</p>
+        <h1 id="headline">
+          <span>Firmware stabil untuk</span>
+          <em>Skyworth GN630V.</em>
+        </h1>
+        <p class="lead">
+          IDEAS WRT ialah firmware sumber terbuka berasaskan OpenWrt khusus untuk router <strong>Skyworth GN630V AX3000 (model putih, EN7523)</strong> — lebih stabil berbanding firmware asal TM Unifi, mudah diurus seperti router rumah moden, dan lengkap dengan alat lanjutan gaya Asuswrt-Merlin.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#cara-guna">
+            Mula Pasang &amp; Guna
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+          </a>
+          <a class="btn btn-outline" href="#video">
+            Tonton Video Ringkas
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <aside class="hero-card" aria-label="Ringkasan keserasian peranti">
+        <p class="hero-card-label">Ringkasan Perkakasan Sasaran</p>
+        <dl class="spec-list">
+          <div>
+            <dt>Model disokong</dt>
+            <dd>Skyworth GN630V AX3000 (Putih)</dd>
+          </div>
+          <div>
+            <dt>Pemproses &amp; RAM</dt>
+            <dd>Airoha EN7523 · 512 MB DDR</dd>
+          </div>
+          <div>
+            <dt>Port &amp; Wi-Fi</dt>
+            <dd>4× 1 Gbps LAN · Wi-Fi 6 MT7916</dd>
+          </div>
+          <div>
+            <dt>Keluarga keluaran</dt>
+            <dd>IDEAS WRT Public (<code>1.0.0-public-rc1</code>)</dd>
+          </div>
+          <div>
+            <dt>Seni bina flash</dt>
+            <dd>Dwi-Bank (Bank Stok Kekal Utuh)</dd>
+          </div>
+        </dl>
+        <div class="hero-alert" role="note">
+          <strong>Amaran keserasian:</strong> Khusus untuk unit <strong>putih AX3000 (4× 1 Gbps)</strong> sahaja. <strong>Jangan pasang</strong> pada model hitam 2.5G dan <strong>jangan pulihkan</strong> fail sandaran daripada edisi sekolah.
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- DIRECTORY STRIP -->
+  <nav class="directory" aria-label="Pintasan panduan">
+    <div class="wrap">
+      <a href="#video">
+        <svg class="symbol" width="54" height="54" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <rect x="6" y="13" width="52" height="38" rx="5"/>
+          <polygon points="27,23 44,32 27,41" fill="#ffc452"/>
+        </svg>
+        <span><strong>Video pengenalan</strong><small>Gambaran ringkas ±1 minit (BM)</small></span>
+        <svg class="arr" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      </a>
+      <a href="#kelebihan">
+        <svg class="symbol" width="54" height="54" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path fill="#ffc452" d="M32 8q10 7 20 8v14q0 16-20 26Q12 46 12 30V16q10-1 20-8Z"/>
+          <path d="m23 32 6 6 13-14"/>
+        </svg>
+        <span><strong>Kelebihan vs Stok TM</strong><small>Kestabilan, UI mesra &amp; ciri Merlin</small></span>
+        <svg class="arr" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      </a>
+      <a href="#cara-guna">
+        <svg class="symbol" width="54" height="54" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <rect x="10" y="9" width="44" height="46" rx="4"/>
+          <path fill="#ffc452" d="M18 19h28v8H18z"/>
+          <path d="M18 35h28M18 43h20"/>
+        </svg>
+        <span><strong>Cara guna lengkap</strong><small>Flash, ISP Malaysia, SQM &amp; pemulihan</small></span>
+        <svg class="arr" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+      </a>
+    </div>
+  </nav>
+
+  <!-- COMPATIBILITY -->
+  <section id="keserasian" class="band compat-band">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="tag">Semak sebelum bermula</p>
+        <h2>Pastikan model router anda sepadan.</h2>
+        <p>Sebelum memuat turun atau memasang firmware, semak pelekat model pada bahagian bawah router Skyworth anda. Jangan meneka berdasarkan bentuk luaran semata-mata.</p>
+      </div>
+
+      <div class="compat-grid">
+        <article class="notice-panel notice-ok">
+          <h3>Disokong oleh IDEAS WRT Public</h3>
+          <ul class="check-list">
+            <li><strong>Skyworth GN630V AX3000 (badan putih)</strong> dengan cip Airoha EN7523 / AN7529CT.</li>
+            <li>Mempunyai <strong>empat port LAN 1 Gbps</strong> (tiada port 2.5G) dan port gentian optik xPON.</li>
+            <li>Kegunaan rumah, pejabat kecil, komuniti atau mod Access Point / Bridge.</li>
+            <li>Pemasangan bersih baharu tanpa membawa tetapan daripada edisi lain.</li>
+          </ul>
+        </article>
+
+        <article class="notice-panel notice-warn">
+          <h3>TIDAK disokong — jangan flash</h3>
+          <ul class="check-list">
+            <li><strong>Skyworth GN630V varian hitam (port 2.5G)</strong> — seni bina berbeza dan tidak serasi.</li>
+            <li>Model router TM Unifi / Skyworth lain walaupun kelihatan serupa.</li>
+            <li><strong>Fail sandaran atau konfigurasi edisi sekolah</strong> — projek ini diasingkan sepenuhnya tanpa akaun sekolah, kunci HQ atau Watchcat sekolah.</li>
+            <li>Arkib kod sumber (<code>.zip</code> / <code>.tar.gz</code>) — hanya fail binari <code>.bin</code> yang disahkan boleh dipasang.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="hw-strip" aria-label="Spesifikasi perkakasan Skyworth GN630V AX3000">
+        <div class="hw-item">
+          <span>Cip &amp; CPU</span>
+          <strong>Airoha AN7529CT (2× A53 1.0 GHz)</strong>
+        </div>
+        <div class="hw-item">
+          <span>Memori &amp; Storan</span>
+          <strong>512 MB DDR · 256 MiB SPI-NAND</strong>
+        </div>
+        <div class="hw-item">
+          <span>Wayarles Wi-Fi 6</span>
+          <strong>MediaTek MT7916 (2.4 &amp; 5 GHz 160 MHz)</strong>
+        </div>
+        <div class="hw-item">
+          <span>Suis &amp; Gentian</span>
+          <strong>MT7530 4× GbE + xPON EN7571</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIDEO PENGENALAN -->
+  <section id="video" class="band video-band">
+    <div class="wrap grid video-layout">
+      <div class="video-info">
+        <p class="tag">Video pengenalan ringkas</p>
+        <h2>Kenali IDEAS WRT dalam satu minit.</h2>
+        <p>Tonton ringkasan visual ini untuk melihat bagaimana IDEAS WRT menukar router Skyworth GN630V anda menjadi rangkaian rumah yang lebih tenang, laju dan mudah dikawal.</p>
+        <ul class="video-points">
+          <li><span class="dot-num">01</span><span>Punca router stok sering terasa perlahan atau perlu dimulakan semula.</span></li>
+          <li><span class="dot-num">02</span><span>Pangkalan OpenWrt yang bersih, perlindungan RAM serta profil ISP Malaysia siap sedia.</span></li>
+          <li><span class="dot-num">03</span><span>Paparan antara muka mesra pengguna bersama alat lanjutan gaya Asuswrt-Merlin.</span></li>
+          <li><span class="dot-num">04</span><span>Persediaan pantas dalam beberapa minit dan laluan selamat untuk kembali ke stok.</span></li>
+        </ul>
+      </div>
+
+      <div class="video-stage">
+        <div class="video-frame">
+          <video controls preload="metadata" playsinline poster="./media/ideaswrt-poster.jpg" width="1920" height="1080">
+            <source src="./media/ideaswrt-intro.mp4" type="video/mp4">
+            <track src="./media/ideaswrt-ms.vtt" kind="subtitles" srclang="ms" label="Bahasa Melayu" default>
+            Pelayar anda tidak menyokong main balik video HTML5. Anda boleh memuat turun <a href="./media/ideaswrt-intro.mp4">fail video pengenalan MP4 di sini</a>.
+          </video>
+          <div class="video-meta">
+            <span>Narasi &amp; sari kata: <strong>Bahasa Melayu</strong></span>
+            <span>Tempoh: <strong>58 saat</strong> · 1080p HD · Main terus tanpa YouTube</span>
+          </div>
+        </div>
+
+        <details class="video-transcript">
+          <summary>
+            <span>Ringkasan &amp; transkrip penuh video</span>
+            <span class="toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="transcript-body" id="video-transcript-content">
+            <p><strong>00:00 — Masalah router stok:</strong> “Wi-Fi rumah kerap terputus, atau router asal TM Unifi asyik perlahan dan perlu dimulakan semula?”</p>
+            <p><strong>00:07 — Pengenalan IDEAS WRT:</strong> “Perkenalkan IDEAS WRT oleh IDEAS Kuching — firmware sumber terbuka untuk Skyworth GN630V AX3000 putih.”</p>
+            <p><strong>00:17 — Kestabilan &amp; ISP Malaysia:</strong> “Dibina atas OpenWrt bersih dengan perlindungan memori pintar, serta profil ISP Malaysia sedia guna seperti Unifi, Maxis, CelcomDigi dan TIME.”</p>
+            <p><strong>00:28 — Antara muka mesra pengguna:</strong> “Antara muka moden yang mesra pengguna seperti TP-Link dan ASUS — kemas, pantas, dan mudah difahami.”</p>
+            <p><strong>00:36 — Ciri kuasa lanjutan:</strong> “Untuk kuasa tambahan, nikmati Peta Rangkaian, Pemantau Trafik masa nyata, SQM anti-bufferbloat, sekatan iklan Pi-hole, diagnostik, dan WireGuard VPN.”</p>
+            <p><strong>00:47 — Quick Setup:</strong> “Sedia dalam beberapa minit melalui Quick Setup. Layari <code>ideaskuching.org/ideaswrt</code> hari ini.”</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- KELEBIHAN: 6 PILLARS (DARK PETROL) -->
+  <section id="kelebihan" class="band pillars-band">
+    <div class="wrap">
+      <div class="goals-head">
+        <div>
+          <p class="tag">Mengapa bertukar daripada firmware asal TM</p>
+          <h2>Enam kelebihan utama IDEAS WRT</h2>
+        </div>
+        <p>Direka bukan sekadar menambah butang baharu, tetapi memastikan router rumah anda berjalan stabil minggu demi minggu tanpa drama.</p>
+      </div>
+
+      <ol class="pillar-grid">
+        <li class="pillar">
+          <span class="pillar-num" aria-hidden="true">01</span>
+          <h3>Kestabilan 24/7, GPON &amp; Pemulihan Sendiri</h3>
+          <p>Timbunan gentian <code>net/xpon</code> terbuka dengan watchdog PON automatik (hidupkan semula MAC/PHY jika tersekat 120 saat) dan pemulihan laluan data OLT (<code>alphawrt-linemon</code>) untuk mengelak router perlu dicabut plag. Disokong <strong>65,536 slot conntrack</strong> (4× lalai), <code>min_free_kbytes=30000</code>, log RAM dihadkan 512 KiB serta <code>panic_on_oops</code> but semula 5 saat.</p>
+        </li>
+        <li class="pillar">
+          <span class="pillar-num" aria-hidden="true">02</span>
+          <h3>Kelajuan Gigabit Dwi-Teras &amp; SQM Selamat</h3>
+          <p>Cincin penerimaan QDMA diperluas (Ring 0: 512→1024 menghapuskan 6–9% keciciran paket; Ring 4: 16→128 mengelak sekatan PPPoE LCP), pengagihan beban dwi-teras CPU0/CPU1 dan pemecut perkakasan EN7523 PPE (~950/800 Mbps). Apabila SQM Cake dihidupkan, pemecut PPE dinyahaktif secara automatik agar kawalan anti-bufferbloat berfungsi 100%.</p>
+        </li>
+        <li class="pillar">
+          <span class="pillar-num" aria-hidden="true">03</span>
+          <h3>Antara Muka Mesra + Ciri Gaya Asuswrt-Merlin</h3>
+          <p>Peta Rangkaian visual ala TP-Link/ASUS bersama mod <strong>Basic</strong> dan <strong>Advanced</strong>. Dilengkapi Telemetri Sistem (CPU, RAM, overlay, suhu, uptime, conntrack), Traffic Monitor masa nyata, Alat Rangkaian (Ping, Traceroute, NSLookup, Wake-on-LAN, Log Sistem), Wi-Fi Site Survey &amp; Penjadual, DNS DoH/DoT, Pi-hole dan WireGuard VPN.</p>
+        </li>
+        <li class="pillar">
+          <span class="pillar-num" aria-hidden="true">04</span>
+          <h3>Profil ISP Malaysia &amp; PPPoE/IPv6 Bersih</h3>
+          <p>Pratetap Unifi TM (500 / IPTV 600), Maxis Fibre (621 / 11), CelcomDigi (623 / 629 / 101), TIME (tanpa tag / 499), Astro Fibre (630), ViewQwest (624), Allo dan U Mobile. Menyertakan penutupan PPPoE bersih (LCP/PADT) sebelum naik taraf, penolakan pantas awalan IPv6 lapuk serta <code>tcp_mtu_probing</code> untuk MTU 1492.</p>
+        </li>
+        <li class="pillar">
+          <span class="pillar-num" aria-hidden="true">05</span>
+          <h3>Wi-Fi 6 MT7916 &amp; Dwi-Bank Terlindung</h3>
+          <p>Saluran automatik 2.4 GHz dihadkan kepada saluran tidak bertindih (1, 6, 11), penyembuhan saluran CSA automatik, band steering 802.11k/v (<code>usteer</code>) dan sokongan kod negara <code>MY</code> 160 MHz. Pemasangan berjalan dalam bank 32 MiB sendiri dengan semakan <code>sysupgrade</code> ketat manakala bank stok TM kekal utuh.</p>
+        </li>
+        <li class="pillar">
+          <span class="pillar-num" aria-hidden="true">06</span>
+          <h3>Keselamatan Telus &amp; Milik Komuniti</h3>
+          <p>Tiada pengurusan jauh TR-069 atau sisa edisi sekolah. Kata laluan bootloader dibersihkan daripada <code>/proc/cmdline</code>, siri ONU jiran disorokkan, port forwarding dilindungi <strong>SYNPROXY nftables</strong> automatik, dan kemas kini OTA <code>ideas.ota</code> menyemak tandatangan Ed25519 <code>usign</code>. Percuma dan terbuka daripada IDEAS Kuching.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- COMPARISON TABLE -->
+  <section class="band compare-band" aria-labelledby="tajuk-banding">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="tag">Perbandingan langsung</p>
+        <h2 id="tajuk-banding">Firmware Asal TM Unifi vs IDEAS WRT Public</h2>
+        <p>Perbezaan praktikal yang anda rasai pada kelancaran rangkaian harian, kebolehan mengawal peranti dan keselamatan sistem.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th scope="col">Aspek</th>
+              <th scope="col">Firmware Asal TM Unifi</th>
+              <th scope="col" class="col-ideas">IDEAS WRT Public (IDEAS Kuching)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Kestabilan GPON, RAM &amp; Gigabit</th>
+              <td class="col-stock">SDK tertutup pembekal; gangguan gentian O1/O2/O6 atau RAM penuh kerap memaksa pengguna mencabut plag router.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Watchdog PON 120 saat + pemulihan OLT ZTE/Unifi, cincin QDMA diperluas (hapus 6–9% keciciran paket), 65,536 conntrack, had log 512 KiB dan pemecut perkakasan PPE ~950/800 Mbps.</td>
+            </tr>
+            <tr>
+              <th scope="row">Antara Muka &amp; Kemudahan</th>
+              <td class="col-stock">Menu pembekal yang padat, lambat dan kurang mesra telefon pintar.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Peta Rangkaian visual ala TP-Link/ASUS, Quick Setup pantas, mod Basic &amp; Advanced serta responsif penuh di telefon.</td>
+            </tr>
+            <tr>
+              <th scope="row">Anti-Bufferbloat (SQM)</th>
+              <td class="col-stock"><span class="badge-no">✕</span> Tiada SQM moden; ping mudah melonjak bila ada muat turun besar.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> SQM Cake / fq_codel dengan pengawal automatik yang menyahaktifkan PPE hardware offload ketika SQM aktif supaya kawalan lengah masa benar-benar berkesan.</td>
+            </tr>
+            <tr>
+              <th scope="row">Telemetri &amp; Trafik</th>
+              <td class="col-stock">Status asas sahaja; sukar mengenal pasti peranti mana menggunakan lebar jalur.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Paparan CPU, RAM, storan, suhu, conntrack serta graf Traffic Monitor RX/TX masa nyata ala Asuswrt-Merlin.</td>
+            </tr>
+            <tr>
+              <th scope="row">Sekatan Iklan, DNS &amp; IPv6</th>
+              <td class="col-stock">Tetapan DNS terhad; awalan IPv6 lapuk selepas PPPoE sambung semula sering membuat aplikasi tergantung beberapa minit.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> DNS tersulit DoH/DoT (<code>dnsproxy</code>), sokongan Pi-hole (had tmpfs 32 MiB &amp; respawn tanpa had), penolakan pantas awalan IPv6 lapuk dan penutupan PPPoE bersih sebelum naik taraf.</td>
+            </tr>
+            <tr>
+              <th scope="row">Wi-Fi 6 (MT7916) &amp; Tetamu</th>
+              <td class="col-stock">Saluran automatik kadangkala memilih saluran 12/13 yang tidak serasi peranti tertentu; tiada pemulihan gangguan automatik.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Smart Connect (<code>-2.4G</code>/<code>-5G</code>), saluran automatik 1/6/11, penyembuhan saluran CSA, band steering 802.11k/v, 160 MHz (kod negara MY), Site Survey, Penjadual &amp; Wi-Fi Tetamu terasing.</td>
+            </tr>
+            <tr>
+              <th scope="row">Alat Diagnostik, VPN &amp; Keselamatan</th>
+              <td class="col-stock"><span class="badge-no">✕</span> Tiada WireGuard atau alat diagnostik; kata laluan stok terdedah dalam <code>/proc/cmdline</code> &amp; TR-069 aktif.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Ping, Traceroute, NSLookup, Wake-on-LAN, Log Sistem, WireGuard VPN, pembersihan bootargs, SYNPROXY nftables automatik dan sifar TR-069.</td>
+            </tr>
+            <tr>
+              <th scope="row">Profil ISP Malaysia</th>
+              <td class="col-stock">Terkunci atau dioptimumkan kepada satu pembekal sahaja.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Pratetap Unifi, Maxis, CelcomDigi, TIME, Astro, ViewQwest, Allo, U Mobile serta mod Access Point dan Bridge.</td>
+            </tr>
+            <tr>
+              <th scope="row">Pemulihan &amp; Ketelusan</th>
+              <td class="col-stock">Kod tertutup; pengurusan jauh ISP aktif secara lalai.</td>
+              <td class="col-ideas"><span class="badge-yes">✓</span> Sumber terbuka, tiada TR-069, undur automatik 90 saat, kemas kini bertandatangan <code>usign</code> dan bank stok kekal utuh untuk rollback.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- UI SHOWCASE -->
+  <section id="antara-muka" class="band showcase-band">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="tag">Paparan antara muka sebenar</p>
+        <h2>Ringkas pada pandangan pertama, mendalam bila anda perlu.</h2>
+        <p>Pilih tab di bawah untuk meneliti tangkapan skrin sebenar IDEAS WRT. Klik mana-mana imej untuk membesarkannya pada skrin penuh.</p>
+      </div>
+
+      <div class="tablist" role="tablist" aria-label="Paparan antara muka IDEAS WRT">
+        <button class="tab-btn" type="button" role="tab" id="tab-dashboard" aria-selected="true" aria-controls="panel-dashboard" tabindex="0">Peta Rangkaian</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-devices" aria-selected="false" aria-controls="panel-devices" tabindex="-1">Pengurusan Peranti</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-telemetry" aria-selected="false" aria-controls="panel-telemetry" tabindex="-1">Traffic &amp; Telemetri</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-sqm" aria-selected="false" aria-controls="panel-sqm" tabindex="-1">QoS / SQM Cake</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-wifi" aria-selected="false" aria-controls="panel-wifi" tabindex="-1">Wi-Fi Survey &amp; Jadual</button>
+        <button class="tab-btn" type="button" role="tab" id="tab-tools" aria-selected="false" aria-controls="panel-tools" tabindex="-1">Diagnostik &amp; VPN</button>
+      </div>
+
+      <div id="panel-dashboard" class="tab-panel" role="tabpanel" aria-labelledby="tab-dashboard">
+        <div class="showcase-grid">
+          <div>
+            <figure class="preview-figure">
+              <a class="preview-trigger" href="./assets/ui-preview/network-map-basic.png" data-zoom-src="./assets/ui-preview/network-map-basic.png" data-zoom-alt="Peta Rangkaian IDEAS WRT Mod Basic menunjukkan sambungan Unifi, router GN630V AX3000, graf kelajuan langsung, Wi-Fi Smart Connect dan status sekatan iklan" data-zoom-caption="Peta Rangkaian IDEAS WRT (Mod Basic) — status Internet, kelajuan langsung, Wi-Fi &amp; DNS pada satu paparan">
+                <img src="./assets/ui-preview/network-map-basic.png" width="1440" height="960" loading="lazy" alt="Peta Rangkaian IDEAS WRT Mod Basic menunjukkan sambungan Unifi, router GN630V AX3000, graf kelajuan langsung dan kad kesihatan">
+                <span class="preview-zoom-hint"><span>Peta Rangkaian · Mod Basic</span><span>Besarkan paparan ↗</span></span>
+              </a>
+            </figure>
+            <div class="preview-extras">
+              <a class="preview-mini" href="./assets/ui-preview/network-map-advanced.png" data-zoom-src="./assets/ui-preview/network-map-advanced.png" data-zoom-alt="Peta Rangkaian IDEAS WRT Mod Advanced dengan jalur kesihatan CPU, RAM, suhu dan panel pemeriksa" data-zoom-caption="Peta Rangkaian (Mod Advanced) — jalur kesihatan sistem CPU/RAM/suhu &amp; akses penuh menu lanjutan">
+                <img src="./assets/ui-preview/network-map-advanced.png" width="1440" height="960" loading="lazy" alt="">
+                <span>Lihat Mod Advanced ↗</span>
+              </a>
+              <a class="preview-mini" href="./assets/ui-preview/mobile-home.png" data-zoom-src="./assets/ui-preview/mobile-home.png" data-zoom-alt="Paparan telefon pintar 390px IDEAS WRT Peta Rangkaian yang kemas dan responsif" data-zoom-caption="Paparan Telefon Pintar (390px) — kawal router terus dari pelayar telefon tanpa aplikasi tambahan">
+                <img src="./assets/ui-preview/mobile-home.png" width="780" height="1688" loading="lazy" alt="">
+                <span>Lihat Paparan Telefon ↗</span>
+              </a>
+            </div>
+          </div>
+          <div class="showcase-copy">
+            <h3>Peta Rangkaian &amp; Status Sekilas Pandang</h3>
+            <p>Sebaik log masuk, anda terus melihat topologi Internet (ISP), router GN630V AX3000 dan senarai peranti berwayar, Wi-Fi serta tetamu tanpa perlu membuka lima menu berasingan.</p>
+            <ul class="feature-bullets">
+              <li>Graf kelajuan muat turun &amp; muat naik (Mbps) masa nyata terus pada kad Internet.</li>
+              <li>Smart Connect, Wi-Fi Tetamu terasing dan <strong>kod QR Wi-Fi</strong> untuk dikongsi bersama tetamu.</li>
+              <li>Status sekatan iklan DNS/Pi-hole 24 jam bersama suis jeda 15 minit sekali klik.</li>
+              <li>Tukar dengan jelas antara mod <strong>Basic</strong> (harian) dan <strong>Advanced</strong> (jalur kesihatan CPU/RAM/suhu).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-devices" class="tab-panel" role="tabpanel" aria-labelledby="tab-devices" hidden>
+        <div class="showcase-grid">
+          <figure class="preview-figure">
+            <a class="preview-trigger" href="./assets/ui-preview/devices.png" data-zoom-src="./assets/ui-preview/devices.png" data-zoom-alt="Senarai peranti pintar IDEAS WRT dengan ikon kategori peranti, kekuatan isyarat Wi-Fi, penapis dan kawalan jeda Internet" data-zoom-caption="Pengurusan Peranti Pintar — ikon kategori automatik, isyarat Wi-Fi, jeda Internet sekali klik &amp; IP statik">
+              <img src="./assets/ui-preview/devices.png" width="1440" height="960" loading="lazy" alt="Senarai peranti pintar IDEAS WRT memaparkan kekuatan isyarat Wi-Fi, alamat IP dan butang jeda Internet">
+              <span class="preview-zoom-hint"><span>Pengurusan Peranti (Clients)</span><span>Besarkan paparan ↗</span></span>
+            </a>
+          </figure>
+          <div class="showcase-copy">
+            <h3>Pengurusan Peranti Rumah yang Jelas</h3>
+            <p>Kenal pasti setiap telefon, komputer riba, TV pintar dan peranti berwayar di rangkaian rumah anda serta uruskan akses Internet dalam satu klik.</p>
+            <ul class="feature-bullets">
+              <li>Pengesanan ikon kategori peranti secara automatik bersama bar kekuatan isyarat (dBm &amp; kadar sambungan).</li>
+              <li>Penapis pantas <strong>Semua / Wi-Fi / Berwayar / Disekat</strong> dengan lencana Statik, Tetamu dan Disekat.</li>
+              <li>Butang <strong>Jeda / Nyahsekat Internet</strong> sekali klik, tempahan IP DHCP statik dan Wake-on-LAN.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-telemetry" class="tab-panel" role="tabpanel" aria-labelledby="tab-telemetry" hidden>
+        <div class="showcase-grid">
+          <div>
+            <figure class="preview-figure">
+              <a class="preview-trigger" href="./assets/ui-preview/traffic-monitor.png" data-zoom-src="./assets/ui-preview/traffic-monitor.png" data-zoom-alt="Traffic Monitor masa nyata IDEAS WRT memaparkan graf RX/TX 60 saat, kelajuan puncak dan jadual kaunter antara muka" data-zoom-caption="Traffic Monitor Masa Nyata — graf throughput langsung (selang 2 saat), kelajuan puncak &amp; kaunter antara muka">
+                <img src="./assets/ui-preview/traffic-monitor.png" width="1440" height="960" loading="lazy" alt="Traffic Monitor masa nyata IDEAS WRT memaparkan graf muat turun, muat naik dan kaunter antara muka">
+                <span class="preview-zoom-hint"><span>Traffic Monitor · Masa Nyata</span><span>Besarkan paparan ↗</span></span>
+              </a>
+            </figure>
+            <div class="preview-extras">
+              <a class="preview-mini" href="./assets/ui-preview/system-telemetry.png" data-zoom-src="./assets/ui-preview/system-telemetry.png" data-zoom-alt="Telemetri Sistem IDEAS WRT memaparkan CPU mengikut teras, penggunaan RAM, storan overlay, suhu, conntrack dan penukar dwi-bank" data-zoom-caption="Telemetri Sistem &amp; Penyelenggaraan — CPU, RAM, storan overlay, suhu, conntrack &amp; penukar dwi-bank">
+                <img src="./assets/ui-preview/system-telemetry.png" width="1440" height="960" loading="lazy" alt="">
+                <span>Lihat Telemetri Sistem ↗</span>
+              </a>
+            </div>
+          </div>
+          <div class="showcase-copy">
+            <h3>Traffic Monitor &amp; Telemetri Gaya Asuswrt-Merlin</h3>
+            <p>Pantau kesihatan sebenar cip Airoha EN7523 dan aliran data rumah anda secara langsung tanpa perlu membuka konsol SSH.</p>
+            <ul class="feature-bullets">
+              <li>Graf langsung RX/TX (selang 2 saat), bacaan kelajuan puncak dan kaunter paket 64-bit bagi setiap antara muka (<code>pppoe-wan</code>, <code>br-lan</code>, Wi-Fi, <code>wg0</code>).</li>
+              <li>Telemetri Sistem: beban CPU mengikut teras, RAM, storan <code>/overlay</code>, suhu penderia, versi kernel dan slot conntrack aktif.</li>
+              <li>Sandaran/pulih konfigurasi, penukar dwi-bank dan perlindungan reset kilang dua langkah (perlu menaip <code>RESET</code>).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-sqm" class="tab-panel" role="tabpanel" aria-labelledby="tab-sqm" hidden>
+        <div class="showcase-grid">
+          <figure class="preview-figure">
+            <a class="preview-trigger" href="./assets/ui-preview/qos-sqm.png" data-zoom-src="./assets/ui-preview/qos-sqm.png" data-zoom-alt="Tetapan QoS SQM Anti-Bufferbloat IDEAS WRT dengan CAKE piece_of_cake dan pratetap pelan gentian Malaysia" data-zoom-caption="QoS / SQM Anti-Bufferbloat — CAKE piece_of_cake dengan pratetap pelan Unifi, Maxis &amp; TIME">
+              <img src="./assets/ui-preview/qos-sqm.png" width="1440" height="960" loading="lazy" alt="Halaman tetapan QoS SQM Anti-Bufferbloat CAKE dengan pilihan pratetap pelan gentian Malaysia">
+              <span class="preview-zoom-hint"><span>QoS / SQM Anti-Bufferbloat</span><span>Besarkan paparan ↗</span></span>
+            </a>
+          </figure>
+          <div class="showcase-copy">
+            <h3>QoS / SQM Anti-Bufferbloat Sekali Pilih</h3>
+            <p>Kekalkan ping rendah semasa mesyuarat Zoom, kelas dalam talian dan permainan walaupun ahli keluarga lain sedang memuat turun fail besar.</p>
+            <ul class="feature-bullets">
+              <li>Sokongan penuh algoritma <strong>CAKE (<code>piece_of_cake</code>)</strong> dan <code>fq_codel</code>.</li>
+              <li>Pratetap satu klik untuk pelan gentian Malaysia: <strong>Unifi 100/300/500M</strong>, <strong>Maxis 300M</strong>, <strong>TIME 200M</strong> beserta overhead PPPoE/VLAN 44 bait.</li>
+              <li>Menyahaktifkan pemecut perkakasan PPE secara automatik semasa aktif supaya 100% trafik dibentuk dengan kemas.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-wifi" class="tab-panel" role="tabpanel" aria-labelledby="tab-wifi" hidden>
+        <div class="showcase-grid">
+          <figure class="preview-figure">
+            <a class="preview-trigger" href="./assets/ui-preview/wifi-survey.png" data-zoom-src="./assets/ui-preview/wifi-survey.png" data-zoom-alt="Alat Wi-Fi IDEAS WRT menunjukkan Site Survey saluran sekitar, kesesakan saluran dan Penjadual Wi-Fi" data-zoom-caption="Wi-Fi Site Survey &amp; Penjadual — imbas saluran sekitar, elak kesesakan dan jadualkan waktu aktif Wi-Fi">
+              <img src="./assets/ui-preview/wifi-survey.png" width="1440" height="960" loading="lazy" alt="Paparan Wi-Fi Site Survey dan Penjadual Wi-Fi IDEAS WRT">
+              <span class="preview-zoom-hint"><span>Wi-Fi Site Survey &amp; Penjadual</span><span>Besarkan paparan ↗</span></span>
+            </a>
+          </figure>
+          <div class="showcase-copy">
+            <h3>Site Survey Saluran &amp; Penjadual Wi-Fi</h3>
+            <p>Elakkan gangguan Wi-Fi di kawasan pangsapuri atau taman perumahan yang padat dan kawal waktu aktif Wi-Fi rumah anda dengan mudah.</p>
+            <ul class="feature-bullets">
+              <li><strong>Site Survey</strong> (<code>iwinfo.scan</code>) dengan penunjuk kesesakan saluran supaya anda boleh memilih saluran paling tenang.</li>
+              <li><strong>Penjadual Wi-Fi</strong> berasaskan cron bagi semua jalur, Wi-Fi Tetamu, 2.4 GHz atau 5 GHz sahaja.</li>
+              <li>Smart Connect, band steering 802.11k/v, pengasingan tetamu dan saluran automatik 2.4 GHz (1/6/11).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-tools" class="tab-panel" role="tabpanel" aria-labelledby="tab-tools" hidden>
+        <div class="showcase-grid">
+          <div>
+            <figure class="preview-figure">
+              <a class="preview-trigger" href="./assets/ui-preview/diagnostics.png" data-zoom-src="./assets/ui-preview/diagnostics.png" data-zoom-alt="Alat Diagnostik Rangkaian IDEAS WRT dengan Ping, Traceroute, NSLookup, Wake-on-LAN dan Log Sistem" data-zoom-caption="Alat Diagnostik Rangkaian — uji Ping, Traceroute, NSLookup, Wake-on-LAN &amp; carian Log Sistem terus dari pelayar">
+                <img src="./assets/ui-preview/diagnostics.png" width="1440" height="960" loading="lazy" alt="Halaman Alat Diagnostik Rangkaian IDEAS WRT menunjukkan Ping, Traceroute, NSLookup dan Wake-on-LAN">
+                <span class="preview-zoom-hint"><span>Diagnostik &amp; Log Sistem</span><span>Besarkan paparan ↗</span></span>
+              </a>
+            </figure>
+            <div class="preview-extras">
+              <a class="preview-mini" href="./assets/ui-preview/vpn-director.png" data-zoom-src="./assets/ui-preview/vpn-director.png" data-zoom-alt="WireGuard VPN Director IDEAS WRT dengan pilihan polisi Full Tunnel atau Split LAN serta status pemindahan data" data-zoom-caption="WireGuard VPN Director — polisi penghalaan Full Tunnel vs Split LAN dan statistik pemindahan data">
+                <img src="./assets/ui-preview/vpn-director.png" width="1440" height="960" loading="lazy" alt="">
+                <span>Lihat WireGuard VPN Director ↗</span>
+              </a>
+            </div>
+          </div>
+          <div class="showcase-copy">
+            <h3>Alat Rangkaian, Log Sistem &amp; WireGuard VPN Director</h3>
+            <p>Selesaikan masalah sambungan dalam beberapa saat tanpa terminal, dan urus sambungan VPN WireGuard dengan polisi penghalaan yang jelas.</p>
+            <ul class="feature-bullets">
+              <li><strong>Ping</strong>, <strong>Traceroute</strong>, <strong>NSLookup</strong> dan <strong>Wake-on-LAN</strong> dengan semakan input selamat dan had masa terkawal.</li>
+              <li>Pemapar <strong>Log Sistem</strong> (<code>logread</code>) secara langsung dengan kotak carian dan cip tapisan topik.</li>
+              <li><strong>WireGuard VPN Director</strong> menyokong polisi <em>Full Tunnel</em> atau <em>Split LAN</em> bersama ringkasan pemindahan data.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARA PENGGUNAAN LENGKAP -->
+  <section id="cara-guna" class="band guide-band">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="tag">Panduan langkah demi langkah</p>
+        <h2>Cara pemasangan dan penggunaan lengkap</h2>
+        <p>Ikuti lima peringkat ini mengikut urutan. Peruntukkan lebih kurang 15 hingga 20 minit pada waktu rangkaian rumah tidak digunakan secara kritikal.</p>
+      </div>
+
+      <nav class="step-jump" aria-label="Lompat ke langkah panduan">
+        <a href="#langkah-1">1. Pra-Pemasangan</a>
+        <a href="#langkah-2">2. Flash &amp; Akses Pertama</a>
+        <a href="#langkah-3">3. Quick Setup &amp; ISP Malaysia</a>
+        <a href="#langkah-4">4. Mod Basic &amp; Advanced</a>
+        <a href="#langkah-5">5. Kemas Kini &amp; Pemulihan</a>
+      </nav>
+
+      <div class="steps-stack">
+        <!-- LANGKAH 1 -->
+        <article id="langkah-1" class="step-card">
+          <div class="step-aside">
+            <span class="step-num">01</span>
+            <h3>Semakan Pra-Pemasangan &amp; Keselamatan</h3>
+            <p>Langkah persediaan kecil ini mengelakkan 99% masalah pemasangan.</p>
+          </div>
+          <div class="step-body">
+            <ol>
+              <li><strong>Sahkan model fizikal:</strong> Periksa pelekat di bawah unit. Pastikan ia ialah <strong>Skyworth GN630V AX3000 berwarna putih</strong> (4 port LAN 1 Gbps). Jika model anda berwarna hitam dengan port 2.5G, berhenti di sini.</li>
+              <li><strong>Gunakan kabel LAN Ethernet:</strong> Sambungkan komputer riba atau desktop ke salah satu port LAN (LAN 1–4) menggunakan kabel. Jangan sekali-kali memuat naik firmware melalui Wi-Fi.</li>
+              <li><strong>Catat maklumat ISP sedia ada:</strong> Dapatkan nama pengguna dan kata laluan PPPoE (contoh: <code>nama@unifi</code>) daripada akaun pembekal atau halaman router asal sebelum bermula.</li>
+              <li><strong>Pilih fail imej yang betul:</strong>
+                <ul>
+                  <li>Dari firmware asal TM Unifi → gunakan fail <code>*-squashfs-tclinux-factory.bin</code> (pastikan perkataan <code>tclinux</code> kekal pada nama fail).</li>
+                  <li>Dari IDEAS WRT sedia ada (naik taraf) → gunakan fail <code>*-squashfs-sysupgrade.bin</code>.</li>
+                </ul>
+              </li>
+              <li><strong>Sahkan SHA-256:</strong> Semak cincangan fail muat turun berbanding fail <code>SHA256SUMS</code> sebelum memasang. Pengguna mahir dengan akses UART 3.3V sangat digalakkan membuat sandaran penuh flash (<code>tools/dump_mtd.sh</code>) terlebih dahulu.</li>
+            </ol>
+            <div class="callout callout-danger">
+              <strong>Jangan gunakan fail <code>sysupgrade.bin</code> pada halaman web firmware asal.</strong> Halaman web stok hanya menerima imej <code>tclinux-factory.bin</code>. Jangan sesekali mematikan suis elektrik semasa proses flash berlangsung.
+            </div>
+          </div>
+        </article>
+
+        <!-- LANGKAH 2 -->
+        <article id="langkah-2" class="step-card">
+          <div class="step-aside">
+            <span class="step-num">02</span>
+            <h3>Pemasangan (Flash) &amp; Akses Pertama</h3>
+            <p>Pemasangan menulis ke bank tidak aktif — firmware asal kekal di bank sebelah.</p>
+          </div>
+          <div class="step-body">
+            <ol>
+              <li>Cabut kabel WAN/gentian buat sementara supaya persediaan awal berjalan pada rangkaian terasing yang selamat.</li>
+              <li>Log masuk ke halaman web firmware asal router anda melalui pelayar, kemudian buka menu <strong>System → Upgrade</strong>.</li>
+              <li>Pilih jenis <strong>firmware</strong>, muat naik fail <code>*-squashfs-tclinux-factory.bin</code> dan mulakan pemasangan.</li>
+              <li><strong>Tunggu dengan sabar (5 hingga 10 minit):</strong> Router akan menulis imej IDEAS WRT ke bank tidak aktif, menukar <code>bootflag</code>, but semula dan memformat ruang simpanan tetapan (overlay) buat kali pertama. <strong>Jangan sentuh atau tutup kuasa</strong> walaupun lampu kelihatan berhenti seketika.</li>
+              <li>Apabila komputer anda menerima alamat IP dalam julat <code>192.168.1.x</code>, buka pelayar dan layari <code>http://192.168.1.1</code>.</li>
+              <li><strong>Tetapkan kata laluan pentadbir awal:</strong> Pada log masuk pertama (nama pengguna <code>root</code>, kata laluan kosong), IDEAS WRT akan meminta anda mencipta kata laluan pentadbir yang kukuh sebelum memaparkan papan pemuka tetapan.</li>
+            </ol>
+            <div class="callout callout-info">
+              <strong>Tip keselamatan:</strong> Selesaikan penetapan kata laluan pentadbir dan nama/kata laluan Wi-Fi sebelum menyambungkan semula kabel WAN atau gentian Internet.
+            </div>
+          </div>
+        </article>
+
+        <!-- LANGKAH 3 -->
+        <article id="langkah-3" class="step-card">
+          <div class="step-aside">
+            <span class="step-num">03</span>
+            <h3>Quick Setup &amp; Profil ISP Malaysia</h3>
+            <p>Pilih pembekal gentian Malaysia anda tanpa perlu meneka tetapan VLAN.</p>
+          </div>
+          <div class="step-body">
+            <p>Buka <strong>Quick Setup → Internet</strong> (atau dari papan pemuka: <strong>Internet (WAN) → Sambungan</strong>). Pilih profil ISP yang sepadan, masukkan kelayakan PPPoE jika diperlukan, semak ID VLAN sebelum menyimpan, kemudian teruskan ke penetapan nama Wi-Fi.</p>
+            <p>Jika anda menggunakan <strong>gentian terus ke port PON (GPON)</strong> dan router GN630V ini dibekalkan khas oleh TM untuk talian anda, buka <strong>Quick Setup → Unifi (TM)</strong> dan klik pilihan <em>“Use the identity saved by the stock firmware”</em> pada langkah identiti gentian untuk menyalin identiti GPON stok secara automatik. Jangan gunakan pilihan ini jika unit dibeli terpakai daripada talian lain.</p>
+
+            <div class="isp-tools">
+              <label for="isp-filter" class="sr-only">Tapis jadual profil ISP Malaysia</label>
+              <input id="isp-filter" class="isp-search" type="search" placeholder="Cari ISP atau VLAN (cth. Unifi, Maxis, 621, TIME)...">
+              <small id="isp-count" aria-live="polite">Memaparkan semua 14 profil ISP Malaysia.</small>
+            </div>
+
+            <div class="table-wrap">
+              <table class="isp-table" id="isp-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Profil ISP Malaysia</th>
+                    <th scope="col">Jenis</th>
+                    <th scope="col">VLAN</th>
+                    <th scope="col">Catatan &amp; Kegunaan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>Unifi TM</td><td>PPPoE</td><td>500</td><td>Talian gentian standard TM Unifi.</td></tr>
+                  <tr><td>Maxis Fibre (melalui TM)</td><td>PPPoE</td><td>621</td><td>Kebanyakan talian Maxis di atas infrastruktur TM.</td></tr>
+                  <tr><td>Maxis Fibre (talian VLAN 11)</td><td>PPPoE</td><td>11</td><td>Sahkan mod VLAN dengan khidmat pelanggan Maxis jika 621 tidak bersambung.</td></tr>
+                  <tr><td>CelcomDigi (akaun Celcom melalui TM)</td><td>PPPoE</td><td>623</td><td>Akaun Celcom Fibre di atas rangkaian TM.</td></tr>
+                  <tr><td>CelcomDigi (akaun Digi melalui TM)</td><td>PPPoE</td><td>629</td><td>Akaun Digi Fibre di atas rangkaian TM.</td></tr>
+                  <tr><td>Celcom Home (Allo / SACOFA / CTSB)</td><td>PPPoE</td><td>101</td><td>Rangkaian akses Allo, SACOFA Sarawak atau CTSB; semak pelan perniagaan dahulu.</td></tr>
+                  <tr><td>Astro Fibre (melalui TM)</td><td>PPPoE</td><td>630</td><td>Laporan komuniti bagi talian Astro melalui TM (pakej lama bersama Maxis mungkin berbeza).</td></tr>
+                  <tr><td>TIME (Ethernet tanpa tag)</td><td>PPPoE</td><td>Kosong</td><td>Untuk ONT TIME yang sudah menanggalkan tag VLAN.</td></tr>
+                  <tr><td>TIME (bertag GPON)</td><td>PPPoE</td><td>499</td><td>Hanya jika talian gentian anda memerlukan tag 499.</td></tr>
+                  <tr><td>ViewQwest (melalui TM)</td><td>PPPoE</td><td>624</td><td>Talian ViewQwest di atas rangkaian akses TM.</td></tr>
+                  <tr><td>Allo / City Broadband (Ethernet)</td><td>DHCP</td><td>Kosong</td><td>Sambungan DHCP tanpa tag daripada ONT Allo.</td></tr>
+                  <tr><td>Allo GPON bertag (PPPoE)</td><td>PPPoE</td><td>990</td><td>Hanya jika disahkan talian GPON anda menggunakan VLAN 990.</td></tr>
+                  <tr><td>Allo GPON bertag (DHCP)</td><td>DHCP</td><td>992</td><td>Hanya jika disahkan talian GPON anda menggunakan VLAN 992.</td></tr>
+                  <tr><td>U Mobile Fibre (melalui ONT Allo)</td><td>DHCP</td><td>Kosong</td><td>Untuk sambungan Ethernet tanpa tag sahaja.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="callout">
+              <strong>Penting mengenai “Kosong” &amp; Mod AP/Bridge:</strong> <em>Kosong</em> bermaksud tiada tag VLAN — <strong>jangan masukkan angka <code>0</code></strong> dalam medan VLAN. Jika modem/router utama anda sudah mengurus PPPoE, pilih mod <strong>Access Point (AP)</strong> atau <strong>Bridge</strong> (pengurusan DNS kekal pada router utama).
+            </div>
+          </div>
+        </article>
+
+        <!-- LANGKAH 4 -->
+        <article id="langkah-4" class="step-card">
+          <div class="step-aside">
+            <span class="step-num">04</span>
+            <h3>Panduan Mod Basic &amp; Advanced</h3>
+            <p>Manfaatkan ciri harian yang mudah dan alat kuasa gaya Asuswrt-Merlin.</p>
+          </div>
+          <div class="step-body">
+            <p>Gunakan suis mod di bahagian atas antara muka untuk beralih antara paparan <strong>Basic</strong> (sesuai untuk pengurusan pantas) dan <strong>Advanced</strong> (kawalan penuh rangkaian).</p>
+            <div class="mode-grid">
+              <div class="mode-box">
+                <h4>Smart Connect &amp; Wi-Fi Tetamu</h4>
+                <p>Aktifkan <strong>Smart Connect</strong> untuk berkongsi satu nama dan kata laluan bagi jalur 2.4 GHz dan 5 GHz. Jika diasingkan, akhiran <code>-2.4G</code> dan <code>-5G</code> ditambah secara automatik. Gunakan <strong>Wi-Fi Tetamu</strong> yang terasing supaya pelawat tidak dapat mengakses peranti peribadi di rangkaian utama.</p>
+              </div>
+              <div class="mode-box">
+                <h4>Site Survey &amp; Penjadual Wi-Fi</h4>
+                <p>Gunakan <strong>Site Survey</strong> untuk mengimbas saluran Wi-Fi sekitar yang kurang sesak di kawasan pangsapuri atau taman perumahan. <strong>Penjadual Wi-Fi</strong> pula membolehkan anda mematikan Wi-Fi secara automatik pada waktu malam jika dikehendaki.</p>
+              </div>
+              <div class="mode-box">
+                <h4>DNS Director, DoH/DoT &amp; Pi-hole</h4>
+                <p>Pilih pratetap pantas <strong>AdGuard DNS</strong>, <strong>Quad9</strong>, <strong>Cloudflare Family</strong> atau DNS tersulit <strong>DoH/DoT (<code>dnsproxy</code>)</strong> terbina dalam. Jika pakej pilihan <strong>Pi-hole</strong> diaktifkan, status 24 jam dan suis jeda 15 minit turut tersedia terus di papan pemuka dengan pengawal tmpfs 32 MiB.</p>
+              </div>
+              <div class="mode-box">
+                <h4>SQM Anti-Bufferbloat (Cake)</h4>
+                <p>Pilih pratetap satu klik pelan gentian Malaysia (<strong>Unifi 100/300/500M</strong>, <strong>Maxis 300M</strong>, <strong>TIME 200M</strong>) atau masukkan 85%–95% kelajuan pelan anda. Apabila dihidupkan, pemecut perkakasan PPE dinyahaktifkan secara automatik supaya algoritma <strong>Cake / fq_codel</strong> membentuk 100% trafik dengan lengah masa rendah.</p>
+              </div>
+              <div class="mode-box">
+                <h4>Telemetri &amp; Traffic Monitor</h4>
+                <p>Semak beban CPU, penggunaan RAM, storan overlay, suhu, bilangan conntrack dan graf trafik RX/TX secara langsung untuk mengenal pasti peranti yang memuat naik atau memuat turun secara berlebihan.</p>
+              </div>
+              <div class="mode-box">
+                <h4>Alat Rangkaian &amp; WireGuard VPN</h4>
+                <p>Jalankan <strong>Ping</strong>, <strong>Traceroute</strong>, <strong>NSLookup</strong>, <strong>Wake-on-LAN</strong> dan semak <strong>Log Sistem</strong> dari pelayar. Di mod Advanced, sediakan terowong <strong>WireGuard</strong> / VPN Director untuk akses jauh yang selamat ke rangkaian rumah.</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- LANGKAH 5 -->
+        <article id="langkah-5" class="step-card">
+          <div class="step-aside">
+            <span class="step-num">05</span>
+            <h3>Kemas Kini (Manual &amp; OTA) &amp; Pemulihan</h3>
+            <p>Kemas kini bertandatangan selamat dan cara mudah kembali ke firmware stok.</p>
+          </div>
+          <div class="step-body">
+            <h4>Kemas kini Manual (<code>sysupgrade</code>)</h4>
+            <p>Muat turun fail <code>*-squashfs-sysupgrade.bin</code>, sahkan cincangan SHA-256, kemudian masuk ke <strong>System → Backup / Flash Firmware</strong> dalam antara muka IDEAS WRT. Pemeriksa imej <code>gn630v_check_image()</code> menolak fail stok, terpotong atau tidak sah secara automatik sebelum menulis. Sebelum but semula, sesi PPPoE ditutup bersih (LCP/PADT) supaya ISP sesi tunggal seperti TIME segera menerima log masuk semula. Bank stok asal di sebelah tidak pernah diubah.</p>
+
+            <h4 style="margin-top:20px">Kemas kini OTA (<code>ideas.ota</code>)</h4>
+            <p>Edisi awam menggunakan ruang nama ubus <code>ideas.ota</code> yang menyemak fail manifest <code>latest.json</code> bersama tandatangan kriptografi <code>usign</code> (<code>latest.json.sig</code>), padanan model <code>skyworth,gn630v</code>, edisi <code>public</code>, cincangan SHA-256 dan ujian <code>sysupgrade -T</code> sebelum memasang. Pada binaan tempatan tanpa kunci dan URL saluran awam, OTA dinyahaktifkan secara automatik demi keselamatan.</p>
+
+            <h4 style="margin-top:20px">Pemulihan &amp; Kembali ke Firmware Asal TM</h4>
+            <ul>
+              <li><strong>Salah tetapan rangkaian:</strong> Perubahan melalui Quick Setup / Manual mempunyai perlindungan <strong>undur automatik 90 saat</strong> jika pengesahan daripada pelayar tidak diterima.</li>
+              <li><strong>Reset kilang (butang fizikal):</strong> Tahan butang <em>Reset</em> di belakang router selama <strong>5 saat atau lebih</strong> (tekanan singkat hanya memulakan semula router).</li>
+              <li><strong>Reset kilang (perisian / SSH):</strong> Jalankan <code>firstboot -y &amp;&amp; reboot</code>.</li>
+              <li><strong>Kembali ke firmware stok TM (Dwi-Bank Rollback):</strong> Sambung melalui SSH ke <code>root@192.168.1.1</code> dan jalankan arahan berikut untuk menukar but semula ke bank stok asal:</li>
+            </ul>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span>SSH pada IDEAS WRT — tukar kembali ke bank stok TM</span>
+                <button class="cmd-copy" type="button" data-copy-target="cmd-rollback">Salin arahan</button>
+              </div>
+              <pre><code id="cmd-rollback">alphawrt-bootbank stock &amp;&amp; reboot</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+              <strong>Perlindungan gangguan kuasa:</strong> Jika bekalan elektrik terputus di tengah-tengah pemasangan sehingga satu bank gagal dibaca, pemuat but <strong>U-Boot</strong> akan menukar <code>bootflag</code> secara automatik dan menghidupkan bank satu lagi. Pemulihan tahap pembangun melalui UART 3.3V (115200 8N1) dan TFTP 32 KiB turut didokumentasikan dalam <code>docs/RECOVERY.md</code>.
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="soalan" class="band faq-band">
+    <div class="wrap grid faq">
+      <div>
+        <p class="tag">Maklumat lanjut</p>
+        <h2>Soalan lazim</h2>
+        <p>Jawapan ringkas kepada persoalan paling biasa sebelum memasang IDEAS WRT di rumah.</p>
+      </div>
+      <div>
+        <details open>
+          <summary><span>Adakah firmware ini sesuai untuk Skyworth GN630V hitam (port 2.5G)?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Tidak. IDEAS WRT hanya dibina untuk varian <strong>Skyworth GN630V AX3000 berwarna putih</strong> dengan empat port LAN 1 Gbps (Airoha EN7523). Varian hitam 2.5G menggunakan perkakasan berbeza yang tidak diuji dan berisiko tidak serasi.</p></div>
+        </details>
+        <details>
+          <summary><span>Bolehkah saya kembali ke firmware asal TM Unifi jika berubah fikiran?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Boleh. Apabila anda memasang imej <code>tclinux-factory.bin</code> dari halaman web stok, ia ditulis ke bank tidak aktif. Firmware stok anda kekal utuh pada bank sebelah. Untuk kembali, log masuk SSH dan jalankan <code>alphawrt-bootbank stock &amp;&amp; reboot</code>.</p></div>
+        </details>
+        <details>
+          <summary><span>Mengapa IDEAS WRT lebih stabil daripada firmware asal TM Unifi?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Firmware stok membawa pelbagai proses latar pembekal dan pengurusan jauh TR-069 yang sering memenuhi RAM selepas beberapa hari. IDEAS WRT berjalan di atas pangkalan OpenWrt yang bersih dengan had memori terkawal (termasuk untuk Pi-hole dan log tmpfs), pemulihan sambungan PPPoE yang lebih kukuh serta perlindungan OOM supaya router kekal stabil 24/7.</p></div>
+        </details>
+        <details>
+          <summary><span>Adakah tetapan atau kata laluan daripada edisi sekolah boleh dipulihkan di sini?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Tidak. Edisi Awam IDEAS WRT adalah projek berasingan sepenuhnya tanpa akaun admin sekolah, kunci HQ, Watchcat sekolah atau jadual but semula mingguan sekolah. Sentiasa mulakan dengan konfigurasi baharu yang bersih.</p></div>
+        </details>
+        <details>
+          <summary><span>Bagaimana jika bekalan elektrik terputus semasa saya memasang atau mengemas kini?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Skyworth GN630V mempunyai seni bina dwi-bank (Bank A dan Bank B). Jika imej pada bank sasaran gagal disahkan oleh U-Boot, pemuat but akan menukar <code>bootflag</code> secara automatik untuk menghidupkan bank satu lagi. Namun, sentiasa pastikan bekalan kuasa stabil sepanjang proses flash.</p></div>
+        </details>
+        <details>
+          <summary><span>Adakah DNS tersulit, Pi-hole dan SQM Cake akan memperlahankan router saya?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Tidak untuk penggunaan rumah biasa. DNS tersulit DoH/DoT (<code>dnsproxy</code>) berjalan ringan secara lalai, manakala pakej pilihan Pi-hole ditala dengan pengawal ruang tmpfs 32 MiB, pangkalan data 1 hari (<code>maxDBdays=1</code>) dan pemulihan automatik supaya tidak mencetuskan OOM pada RAM 512 MB. SQM Cake pula menyahaktifkan pemecut PPE secara automatik semasa dihidupkan untuk memastikan ping kekal rendah dan stabil ketika rangkaian sesak; anda bebas menghidupkan atau mematikannya mengikut keperluan.</p></div>
+        </details>
+        <details>
+          <summary><span>Perlukah saya tahu arahan terminal Linux untuk menggunakannya?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Tidak perlu. Semua tugas harian — Quick Setup ISP Malaysia, tetapan Wi-Fi, Smart Connect, Guest Wi-Fi, Pi-hole, SQM, Traffic Monitor, Ping/Traceroute dan kemas kini firmware — boleh dilakukan sepenuhnya melalui pelayar web pada telefon atau komputer.</p></div>
+        </details>
+        <details>
+          <summary><span>Bagaimanakah cara memastikan fail firmware yang dimuat turun benar-benar asli?</span><span class="toggle" aria-hidden="true"></span></summary>
+          <div class="faq-answer"><p>Bandingkan nilai cincangan SHA-256 fail <code>.bin</code> yang anda muat turun dengan fail <code>SHA256SUMS</code> rasmi menggunakan arahan di bahagian Muat Turun di bawah. Jangan pasang jika cincangan tidak sepadan walaupun satu aksara.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- MUAT TURUN & SUMBER -->
+  <section id="muat-turun" class="band download-band">
+    <div class="wrap">
+      <p class="tag">Fail keluaran &amp; semakan integriti</p>
+      <h2>Muat turun &amp; sumber rasmi</h2>
+      <p class="download-lead">Semua fail keluaran rasmi diterbitkan bersama <code>SHA256SUMS</code> dan dokumentasi terbuka untuk semakan komuniti.</p>
+
+      <div class="dl-notice" id="release-status-notice">
+        <strong>Status keluaran semasa (<code>1.0.0-public-rc1</code>):</strong> Kod sumber, antara muka baharu (<code>129.7 KB</code> gzip ≤ had 128 KiB), <code>22/22</code> patch OpenWrt dan <code>23/23</code> patch kernel (disahkan <code>git am</code> bersih) serta <strong>153 semakan automatik</strong> (<code>pytest</code>, <code>check-public.py</code>, <code>public-ota.sh</code>, <code>check-line.mjs</code>) telah lulus. Binaan imej binari Linux (<code>sh build.sh openwrt</code> pada hos Linux ext4 / WSL2 Ubuntu 24.04 atau GitHub Actions <code>ubuntu-24.04</code>) serta ujian penerimaan perkakasan (HIL A1–A14) diperlukan sebelum pengisytiharan versi stabil. Sentiasa sahkan model putih EN7523, semak nilai <code>SHA256SUMS</code> dan kekalkan bank stok sebagai laluan pemulihan.
+      </div>
+
+      <div class="dl-grid">
+        <article class="dl-card">
+          <h3>Pemasangan Pertama (Factory)</h3>
+          <p>Hanya untuk pemasangan baharu daripada halaman web firmware asal TM Unifi (<strong>System → Upgrade</strong>).</p>
+          <p><code>openwrt-airoha-en7523-skyworth_gn630v-squashfs-tclinux-factory.bin</code></p>
+          <a class="dl-link" href="#semakan-sha256">Semak SHA-256 sebelum flash →</a>
+        </article>
+
+        <article class="dl-card">
+          <h3>Kemas Kini (Sysupgrade)</h3>
+          <p>Hanya untuk menaik taraf unit yang sudah menjalankan IDEAS WRT / OpenWrt (<strong>System → Backup / Flash Firmware</strong>).</p>
+          <p><code>openwrt-airoha-en7523-skyworth_gn630v-squashfs-sysupgrade.bin</code></p>
+          <a class="dl-link" href="#langkah-5">Lihat panduan naik taraf →</a>
+        </article>
+
+        <article class="dl-card">
+          <h3>Dokumentasi &amp; Sokongan Komuniti</h3>
+          <p>Ada laporan ujian perkakasan, cadangan profil ISP tempatan atau pertanyaan keselamatan? Hubungi pasukan IDEAS Kuching melalui e-mel rasmi.</p>
+          <p>E-mel: <code>hello@ideaskuching.org</code></p>
+          <a class="dl-link" href="mailto:hello@ideaskuching.org?subject=IDEAS%20WRT%20Public%20—%20Pertanyaan%20%2F%20Maklum%20Balas">E-mel pasukan IDEAS Kuching →</a>
+        </article>
+      </div>
+
+      <div id="semakan-sha256" class="verify-box">
+        <h3>Cara mengesahkan fail dengan SHA-256 sebelum memasang</h3>
+        <p>Jalankan salah satu arahan di bawah dalam folder muat turun anda dan pastikan keputusan sepadan sepenuhnya dengan fail <code>SHA256SUMS</code> keluaran rasmi.</p>
+
+        <div class="cmd-block">
+          <div class="cmd-head">
+            <span>Windows (PowerShell)</span>
+            <button class="cmd-copy" type="button" data-copy-target="cmd-sha-win">Salin arahan</button>
+          </div>
+          <pre><code id="cmd-sha-win">Get-FileHash .\openwrt-airoha-en7523-skyworth_gn630v-squashfs-tclinux-factory.bin -Algorithm SHA256</code></pre>
+        </div>
+
+        <div class="cmd-block">
+          <div class="cmd-head">
+            <span>Linux / macOS</span>
+            <button class="cmd-copy" type="button" data-copy-target="cmd-sha-unix">Salin arahan</button>
+          </div>
+          <pre><code id="cmd-sha-unix">sha256sum -c SHA256SUMS</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer" id="footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <div class="footer-identity">
+        <a class="footer-logo" href="https://ideaskuching.org/">
+          <img src="./assets/logo-putih.svg" width="650" height="240" alt="IDEAS Kuching">
+        </a>
+      </div>
+      <p class="footer-name">Persatuan Inovasi dan Pemerkasaan Digital Kuching</p>
+      <p class="footer-en" lang="en">Kuching Innovation and Digital Empowerment Association</p>
+      <p class="reg-id">No. JPPM · PPM-026-13-15122026</p>
+    </div>
+
+    <div class="footer-contact">
+      <h2>Hubungi kami</h2>
+      <address>39B, Jalan Bunga Cempaka, Kampung Pinang Jawa,<br>93050 Kuching, Sarawak</address>
+      <a class="footer-mail" href="mailto:hello@ideaskuching.org">hello@ideaskuching.org</a>
+    </div>
+
+    <nav class="footer-links" aria-labelledby="f-panduan">
+      <h2 id="f-panduan">IDEAS WRT</h2>
+      <a href="#keserasian">Keserasian Model</a>
+      <a href="#video">Video Pengenalan</a>
+      <a href="#kelebihan">Kelebihan vs Stok</a>
+      <a href="#antara-muka">Antara Muka</a>
+      <a href="#cara-guna">Cara Penggunaan</a>
+      <a href="#soalan">Soalan Lazim</a>
+      <a href="#muat-turun">Muat Turun</a>
+    </nav>
+
+    <nav class="footer-links" aria-labelledby="f-ideas">
+      <h2 id="f-ideas">IDEAS Kuching</h2>
+      <a href="https://ideaskuching.org/">Laman Utama</a>
+      <a href="https://ideaskuching.org/#tentang">Tentang Persatuan</a>
+      <a href="https://ideaskuching.org/#program">Bidang Fokus</a>
+      <a href="https://ideaskuching.org/logo/">Logo Rasmi</a>
+      <a href="https://ideaskuching.org/privasi/">Dasar Privasi</a>
+    </nav>
+  </div>
+
+  <img class="footer-scene" src="./assets/kuching-malam.webp" width="2173" height="724" alt="" loading="lazy" decoding="async">
+
+  <div class="footer-bar">
+    <div class="wrap footer-bar-inner">
+      <small>© 2026 IDEAS Kuching · Inisiatif Sumber Terbuka Komuniti</small>
+      <a href="#atas">Kembali ke atas <span aria-hidden="true">↑</span></a>
+    </div>
+  </div>
+</footer>
+
+<dialog id="viewer" aria-label="Paparan skrin penuh antara muka IDEAS WRT">
+  <button class="close" type="button" aria-label="Tutup paparan" autofocus>×</button>
+  <figure>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">
+    <figcaption></figcaption>
+  </figure>
+</dialog>
+
+<div id="copy-status" class="sr-only" role="status" aria-live="polite"></div>
+</body>
+</html>

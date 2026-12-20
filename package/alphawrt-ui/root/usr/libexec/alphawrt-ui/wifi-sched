@@ -1,0 +1,92 @@
+#!/bin/sh
+# Scheduled Wi-Fi toggle invoked by cron (# ideaswrt-wifi-sched).
+# Preserves user-disabled bands/Guest Wi-Fi by recording only active sections
+# paused on "off" and restoring only those sections on "on".
+
+STATE=/etc/ideaswrt-wifi-sched.state
+
+case "$1" in
+on|off) action="$1" ;;
+*) exit 2 ;;
+esac
+
+target=$(uci -q get alphawrt.wifi_schedule.target)
+[ -n "$target" ] || target=all
+
+radio_of() {
+	uci show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.]*\)\.band='$1'$/\1/p" | head -n1
+}
+
+r2=$(radio_of 2g)
+r5=$(radio_of 5g)
+
+sections_for_target() {
+	case "$1" in
+	guest)
+		echo "guest_2g guest_5g"
+		;;
+	2g)
+		[ -n "$r2" ] && echo "default_$r2"
+		;;
+	5g)
+		[ -n "$r5" ] && echo "default_$r5"
+		;;
+	all)
+		local out=""
+		[ -n "$r2" ] && out="$out default_$r2"
+		[ -n "$r5" ] && out="$out default_$r5"
+		echo "$out guest_2g guest_5g"
+		;;
+	esac
+}
+
+changed=0
+
+if [ "$action" = off ]; then
+	tmp="/tmp/ideaswrt-wifi-sched.$$"
+	: > "$tmp"
+	# Preserve any previously recorded paused sections if off runs twice
+	[ -s "$STATE" ] && cat "$STATE" >> "$tmp"
+	for sec in $(sections_for_target "$target"); do
+		uci -q get "wireless.$sec" >/dev/null 2>&1 || continue
+		[ "$(uci -q get "wireless.$sec.disabled")" = 1 ] && continue
+		uci set "wireless.$sec.disabled=1"
+		echo "$sec" >> "$tmp"
+		changed=1
+	done
+	if [ -s "$tmp" ]; then
+		sort -u "$tmp" > "$STATE"
+	fi
+	rm -f "$tmp"
+else
+	if [ -s "$STATE" ]; then
+		while IFS= read -r sec; do
+			case "$sec" in
+			""|*[!A-Za-z0-9_]*) continue ;;
+			esac
+			uci -q get "wireless.$sec" >/dev/null 2>&1 || continue
+			uci set "wireless.$sec.disabled=0"
+			changed=1
+		done < "$STATE"
+		rm -f "$STATE"
+	else
+		# Fallback when no state exists: never blindly re-enable disabled Guest on target=all
+		case "$target" in
+		guest) fallback="guest_2g guest_5g" ;;
+		2g)    fallback="${r2:+default_$r2}" ;;
+		5g)    fallback="${r5:+default_$r5}" ;;
+		all)   fallback="${r2:+default_$r2} ${r5:+default_$r5}" ;;
+		esac
+		for sec in $fallback; do
+			uci -q get "wireless.$sec" >/dev/null 2>&1 || continue
+			uci set "wireless.$sec.disabled=0"
+			changed=1
+		done
+	fi
+fi
+
+if [ "$changed" = 1 ]; then
+	uci commit wireless
+	wifi reload >/dev/null 2>&1 || true
+fi
+logger -t ideaswrt-wifi-sched "Wi-Fi schedule ($target): $action (changed=$changed)"

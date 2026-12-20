@@ -15,7 +15,8 @@
 				],
 				"iwinfo": [
 					"assoclist",
-					"info"
+					"info",
+					"scan"
 				],
 				"luci-rpc": [
 					"getDHCPLeases",
@@ -68,6 +69,15 @@
 				"ideas.ota": [
 					"status",
 					"check"
+				],
+				"ideas.tools": [
+					"telemetry",
+					"traffic",
+					"ping",
+					"traceroute",
+					"nslookup",
+					"syslog",
+					"wifi_schedule_get"
 				]
 			},
 			"uci": [
@@ -81,7 +91,8 @@
 				"system",
 				"omci",
 				"xpon",
-				"pihole"
+				"pihole",
+				"sqm"
 			],
 			"cgi-io": [
 				"backup"
@@ -111,6 +122,9 @@
 					"exec"
 				],
 				"/usr/libexec/alphawrt-ui/flash restore": [
+					"exec"
+				],
+				"/usr/libexec/alphawrt-ui/flash reset": [
 					"exec"
 				],
 				"/sbin/reboot": [
@@ -176,6 +190,9 @@
 				],
 				"ideas.ota": [
 					"upgrade"
+				],
+				"ideas.tools": [
+					"wifi_schedule_set"
 				]
 			},
 			"uci": [
@@ -187,7 +204,8 @@
 				"system",
 				"network",
 				"alphawrt",
-				"pihole"
+				"pihole",
+				"sqm"
 			]
 		}
 	}

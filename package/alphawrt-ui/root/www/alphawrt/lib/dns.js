@@ -9,6 +9,7 @@ const profiles = () => [
 	[ 'cloudflare', 'Cloudflare', tr('General browsing without content filtering.', 'Pelayaran biasa tanpa tapisan kandungan.'), '1.1.1.1', '1.0.0.1' ],
 	[ 'google', 'Google Public DNS', tr('A public alternative to your internet provider’s DNS.', 'Alternatif awam kepada DNS pembekal internet.'), '8.8.8.8', '8.8.4.4' ],
 	[ 'quad9', 'Quad9 Secure', tr('Blocks domains associated with known threats.', 'Menyekat domain yang dikaitkan dengan ancaman diketahui.'), '9.9.9.9', '149.112.112.112' ],
+	[ 'adguard', 'AdGuard DNS', tr('Blocks ads, trackers and phishing without extra packages.', 'Menyekat iklan, penjejak dan pancingan data terus pada DNS.'), '94.140.14.14', '94.140.15.15' ],
 	[ 'family', 'Cloudflare for Families', tr('Filters known malware and adult sites.', 'Menapis laman perisian hasad dan kandungan dewasa.'), '1.1.1.3', '1.0.0.3' ],
 	[ 'custom', tr('Custom DNS', 'DNS tersuai'), tr('Enter your own IPv4 or IPv6 servers, such as a local resolver.', 'Masukkan alamat IPv4 atau IPv6 sendiri seperti DNS tempatan.') ]
 ];

@@ -56,7 +56,7 @@ start_service() {
 	procd_set_param command /usr/bin/baresip -f $DIR
 	# some providers (Maxis) only register SIP clients with a known User-Agent
 	[ -n "$useragent" ] && procd_append_param command -a "$useragent"
-	procd_set_param respawn
+	procd_set_param respawn 3600 5 0
 	procd_set_param stdout 1
 	procd_set_param stderr 1
 	procd_close_instance

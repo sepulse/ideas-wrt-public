@@ -39,7 +39,7 @@ endef
 
 define Package/alphawrt-ui/install
 	$(CP) ./root/* $(1)/
-	chmod 0755 $(1)/usr/libexec/rpcd/ideas.ota
+	chmod 0755 $(1)/usr/libexec/rpcd/ideas.ota $(1)/usr/libexec/rpcd/ideas.tools $(1)/usr/libexec/alphawrt-ui/flash $(1)/usr/libexec/alphawrt-ui/wifi-sched $(1)/usr/libexec/alphawrt-ui/block
 	ID=$$$$(cd ./root/www/alphawrt && find . -type f | LC_ALL=C sort | xargs cat | md5sum | cut -c1-12); \
 		echo $$$$ID > $(1)/www/alphawrt/build.txt; \
 		mkdir -p $(1)/www/alphawrt/b; \

@@ -1,0 +1,74 @@
+<template>
+<div id="root" class="scene" data-composition-id="cta" data-width="1920" data-height="1080" style="background:var(--cream)" data-layout-allow-overflow data-layout-allow-overlap>
+  <div class="qs-stage">
+    <div class="tag q-tag" style="left:130px;top:135px;color:var(--pine)">Quick Setup Terbina Dalam</div>
+    <div class="head q-head" style="left:126px;top:210px;width:1500px;font-size:90px;color:var(--ink)">
+      <span>Sedia dalam</span>&nbsp;<strong style="color:var(--pine)">beberapa minit.</strong>
+    </div>
+
+    <svg class="q-rail" style="left:130px;top:405px" width="1660" height="20" viewBox="0 0 1660 20">
+      <path d="M0 10 H1660" stroke="#fbb03b" stroke-width="8" stroke-linecap="round" pathLength="1" stroke-dasharray="1"/>
+    </svg>
+
+    <div class="steps">
+      <div class="step st1">
+        <span class="num">01</span>
+        <h3>Pilih Profil ISP</h3>
+        <p>Unifi, Maxis, CelcomDigi, TIME atau manual dalam satu klik.</p>
+      </div>
+      <div class="step st2">
+        <span class="num">02</span>
+        <h3>Tetapkan Wi-Fi</h3>
+        <p>Smart Connect gabungan atau asingkan jalur 2.4G &amp; 5G.</p>
+      </div>
+      <div class="step st3">
+        <span class="num">03</span>
+        <h3>Sedia Digunakan</h3>
+        <p>Semakan keselamatan automatik dengan antara muka bersih.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="outro-stage">
+    <img class="river" src="assets/tebing-kuching.webp" style="left:0;bottom:-72px;width:1920px">
+    <div style="inset:0;background:linear-gradient(#fffdf8 44%, rgba(255,253,248,0.06) 72%)"></div>
+
+    <img class="logo" src="assets/logo.svg" style="left:660px;top:72px;width:600px">
+
+    <div class="head o-head" style="top:338px;left:0;width:1920px;text-align:center;font-size:94px;color:var(--ink)">
+      IDEAS WRT
+    </div>
+    <div class="sub o-sub" style="top:448px;left:0;width:1920px;text-align:center;font-size:34px;font-weight:580;color:var(--secondary)">
+      Firmware sumber terbuka Skyworth GN630V AX3000 oleh IDEAS Kuching
+    </div>
+
+    <div class="url-box" data-hold>
+      <span class="px"></span>
+      <span style="position:static">ideaskuching.org/ideaswrt</span>
+    </div>
+  </div>
+
+  <div class="cover"></div>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+  const a = (s, f, t, at) => tl.fromTo("#cta " + s.split(",").join(", #cta "), f, t, at);
+
+  a(".cover", { scaleY: 1 }, { scaleY: 0, duration: 0.42 }, 0);
+  a(".q-tag", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 0.15);
+  a(".q-head span, .q-head strong", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.12 }, 0.3);
+  a(".q-rail path", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.0, ease: "power2.inOut" }, 0.6);
+  a(".step", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.22 }, 0.7);
+
+  a(".outro-stage", { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.65, ease: "power3.inOut" }, 3.15);
+  a(".qs-stage", { opacity: 1 }, { opacity: 0, duration: 0.05 }, 3.82);
+  a(".logo", { y: 30, scale: 0.88, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.7 }, 3.45);
+  a(".river", { y: 120 }, { y: 0, duration: 1.5 }, 3.35);
+  a(".o-head", { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 0% 0 0%)", duration: 0.65, ease: "power2.inOut" }, 3.8);
+  a(".o-sub", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5 }, 4.25);
+  a(".url-box", { scale: 0.88, y: 24, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.6, ease: "back.out(1.4)" }, 4.55);
+  a(".river", { scale: 1, transformOrigin: "50% 100%" }, { scale: 1.04, duration: 5.0, ease: "sine.inOut" }, 5.15);
+
+  window.__timelines["cta"] = tl;
+</script>
+</template>

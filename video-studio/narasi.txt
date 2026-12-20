@@ -1,0 +1,11 @@
+Wi-Fi rumah kerap terputus, atau router asal TM Unifi asyik perlahan dan perlu dimulakan semula?
+
+Perkenalkan IDEAS WRT oleh IDEAS Kuching — firmware sumber terbuka untuk Skyworth GN630V AX3000 putih.
+
+Dibina atas OpenWrt bersih dengan perlindungan memori pintar, serta profil ISP Malaysia sedia guna seperti Unifi, Maxis, CelcomDigi dan TIME.
+
+Antara muka moden yang mesra pengguna seperti TP-Link dan ASUS — kemas, pantas, dan mudah difahami.
+
+Untuk kuasa tambahan, nikmati Peta Rangkaian, Pemantau Trafik masa nyata, SQM anti-bufferbloat, sekatan iklan Pi-hole, diagnostik, dan WireGuard VPN.
+
+Sedia dalam beberapa minit melalui Quick Setup. Layari ideaskuching dot org, slash, ideas WRT hari ini.

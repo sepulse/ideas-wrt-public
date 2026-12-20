@@ -1,0 +1,38 @@
+From bcde32f41b3a276dbe24d3831fb03f0ee56201d5 Mon Sep 17 00:00:00 2001
+From: IDEAS WRT <stability@ideaswrt.invalid>
+Date: Sun, 20 Dec 2026 10:10:00 +0800
+Subject: [PATCH] airoha: en7523: gn630v: accept ISO country codes from stock
+ romfile
+
+Some stock romfile variants store a 2-letter ISO code (e.g. MY) or
+uppercase country name (MALAYSIA) in WLan Common Country. Accept those
+in country_code() so 5 GHz radios do not fall back to world regdomain 00
+and lose 160 MHz / regional channels.
+---
+ .../linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi  | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi b/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
+index 400f3c3..4daffec 100755
+--- a/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
++++ b/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
+@@ -33,7 +33,7 @@ unxml() {
+ # stock stores the country by name
+ country_code() {
+ 	case "$1" in
+-	Malaysia) echo MY ;; Singapore) echo SG ;; Indonesia) echo ID ;;
++	Malaysia|MALAYSIA) echo MY ;; Singapore|SINGAPORE) echo SG ;; Indonesia|INDONESIA) echo ID ;;
+ 	Thailand) echo TH ;; Philippines) echo PH ;; Vietnam|"Viet Nam") echo VN ;;
+ 	Brunei*) echo BN ;; Cambodia) echo KH ;; Myanmar) echo MM ;;
+ 	China) echo CN ;; "Hong Kong") echo HK ;; Taiwan) echo TW ;;
+@@ -45,6 +45,7 @@ country_code() {
+ 	Germany) echo DE ;; France) echo FR ;; Spain) echo ES ;; Italy) echo IT ;;
+ 	Turkey) echo TR ;; "Saudi Arabia") echo SA ;; "United Arab Emirates"|UAE) echo AE ;;
+ 	"South Africa") echo ZA ;; Nigeria) echo NG ;; Egypt) echo EG ;;
++	[A-Z][A-Z]) echo "$1" ;;
+ 	esac
+ }
+ 
+-- 
+2.55.0.windows.5
+

@@ -1,0 +1,62 @@
+<template>
+<div id="root" class="scene" data-composition-id="ui" data-width="1920" data-height="1080" style="background:var(--pine)" data-layout-allow-overflow data-layout-allow-overlap>
+  <div class="bg-arc"></div>
+
+  <div class="tag u-tag" style="left:110px;top:170px;color:#fffdf8">Antara Muka Moden</div>
+  <div class="head u-head" style="left:106px;top:250px;width:590px;font-size:80px;color:#fffdf8">
+    <span>Mesra pengguna.</span><br>
+    <strong>Kemas &amp; pantas.</strong>
+  </div>
+  <div class="sub u-sub" style="left:110px;top:490px;width:580px;font-size:33px;color:#c8e1da">
+    Direka seintuitif router TP-Link dan ASUS — mudah diurus oleh semua ahli keluarga.
+  </div>
+
+  <div class="pills">
+    <div class="pill">Mod Asas &amp; Lanjutan</div>
+    <div class="pill">Bahasa Melayu &amp; EN</div>
+    <div class="pill">Pantas di Telefon</div>
+  </div>
+
+  <!-- Real IDEAS WRT Desktop Browser Showcase -->
+  <div class="browser" data-layout-ignore data-hold>
+    <div class="b-bar" data-layout-ignore>
+      <span class="b-dot" style="background:#d94f3d"></span>
+      <span class="b-dot" style="background:#fbb03b"></span>
+      <span class="b-dot" style="background:#38a169"></span>
+      <span class="b-url" data-layout-ignore>http://192.168.1.1 — IDEAS WRT Network Map</span>
+    </div>
+    <div class="b-screen" data-layout-ignore>
+      <img class="real-shot shot-basic" src="assets/ui-preview/network-map-basic.png" alt="IDEAS WRT Basic Network Map">
+      <img class="real-shot shot-adv" src="assets/ui-preview/network-map-advanced.png" alt="IDEAS WRT Advanced Network Map">
+    </div>
+  </div>
+
+  <!-- Real IDEAS WRT Responsive Mobile Showcase -->
+  <div class="phone-frame" data-layout-ignore>
+    <img src="assets/ui-preview/mobile-home.png" alt="IDEAS WRT Mobile Network Map">
+  </div>
+
+  <div class="cover"></div>
+  <div class="wipe"></div>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+  const a = (s, f, t, at) => tl.fromTo("#ui " + s.split(",").join(", #ui "), f, t, at);
+
+  a(".cover", { scaleY: 1 }, { scaleY: 0, duration: 0.42 }, 0);
+  a(".u-tag", { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45 }, 0.25);
+  a(".u-head span, .u-head strong", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.16 }, 0.45);
+  a(".u-sub", { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55 }, 1.15);
+  a(".pill", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.18 }, 2.0);
+
+  // Desktop browser enters with real Basic Network Map, then smoothly crossfades to Advanced Network Map
+  a(".browser", { x: 110, scale: 0.94, opacity: 0 }, { x: 0, scale: 1, opacity: 1, duration: 0.85 }, 0.35);
+  a(".shot-adv", { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "power2.inOut" }, 3.45);
+  // Real mobile UI phone pops in gracefully on right
+  a(".phone-frame", { y: 95, scale: 0.9, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.75, ease: "back.out(1.2)" }, 2.55);
+  a(".browser", { y: 0 }, { y: -8, duration: 2.5, ease: "sine.inOut" }, 4.2);
+  a(".wipe", { scaleY: 0 }, { scaleY: 1, duration: 0.42, ease: "power3.inOut" }, 6.98);
+
+  window.__timelines["ui"] = tl;
+</script>
+</template>

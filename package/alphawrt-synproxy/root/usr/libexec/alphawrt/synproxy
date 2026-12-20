@@ -396,8 +396,8 @@ remove() {
 	loaded && nft delete table inet $TABLE
 	# put tcp_loose and the established timeout back only if this script
 	# changed them
-	[ -f $RUN/loose ] && { cat $RUN/loose > $LOOSE; rm -f $RUN/loose; }
-	[ -f $RUN/established ] && { cat $RUN/established > $ESTABLISHED; rm -f $RUN/established; }
+	[ -f $RUN/loose ] && { cat $RUN/loose > $LOOSE 2>/dev/null; rm -f $RUN/loose; }
+	[ -f $RUN/established ] && { cat $RUN/established > $ESTABLISHED 2>/dev/null; rm -f $RUN/established; }
 	state "$1"
 }
 
@@ -496,8 +496,8 @@ status() {
 			json_add_boolean active 0
 		fi
 		json_add_int expires "${expires:-0}"
-		json_add_int syns "$(counter syns)"
-		json_add_int proxied "$(counter proxied)"
+		json_add_int syns "$(v=$(counter syns); echo "${v:-0}")"
+		json_add_int proxied "$(v=$(counter proxied); echo "${v:-0}")"
 	else
 		json_add_boolean active 0
 	fi

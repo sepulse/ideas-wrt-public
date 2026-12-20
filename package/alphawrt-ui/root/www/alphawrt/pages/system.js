@@ -58,14 +58,15 @@ export default {
 		const u = usage([ [ 'Firmware', firmwareName(board.release) ], [ 'Model', board.model || '—' ] ]);
 
 		main.append(h('h1', {}, this.title), sections(this.title, [
-			[ t('tab_status'), card('box', tr('Router status', 'Status router'), null, u.el), restartCard ],
+			[ t('tab_status'), card('box', tr('Router status & telemetry', 'Status & telemetri router'), null, u.el), restartCard ],
 			[ tr('Password', 'Kata laluan'), this.password() ],
 			[ 'Firmware', ota, this.firmware(banks), banks.a != null && this.banks(banks) ],
-			[ tr('Backup', 'Sandaran'), this.backup() ]
+			[ tr('Backup & Reset', 'Sandaran & Tetapan Semula'), this.backup(), this.factoryReset() ]
 		], location.hash == OTA_PATH ? ota : null));
 
 		const tick = u.tick;
 		await tick();
+		setTimeout(() => { if (main.isConnected) tick().catch(() => {}); }, 1000);
 		return tick;
 	},
 
@@ -184,5 +185,30 @@ export default {
 			h('div', { class: 'card-actions justify-end mt-3' },
 				h('button', { class: 'btn btn-ghost btn-sm', onclick: restore }, tr('Restore…', 'Pulihkan…')),
 				h('button', { class: 'btn btn-primary btn-sm', onclick: download }, tr('Download backup', 'Muat turun sandaran')))));
+	},
+
+	factoryReset() {
+		const go = async () => {
+			const confirmInput = field(tr('Type RESET to confirm', 'Taip RESET untuk mengesahkan'), { placeholder: 'RESET' });
+			const ok = await modal(tr('Factory reset router?', 'Tetapkan semula kilang router?'),
+				h('div', { class: 'space-y-3 text-sm' },
+					h('div', { role: 'alert', class: 'alert alert-soft alert-error' }, icon('warn'),
+						tr('All Wi-Fi names, ISP logins, static IPs, VPN keys and settings will be erased.', 'Semua nama Wi-Fi, akaun ISP, IP statik, kunci VPN dan tetapan akan dipadamkan.')),
+					h('p', {}, tr('The router will reboot to factory defaults with an empty admin password so you can run Quick Setup again.',
+						'Router akan dimulakan semula ke tetapan asal supaya anda boleh menjalankan Persediaan Pantas sekali lagi.')),
+					confirmInput),
+				[ [ tr('Cancel', 'Batal'), 'btn-ghost', false ], [ tr('Erase & Reset', 'Padam & Tetap Semula'), 'btn-error', true ] ]);
+			if (!ok) return;
+			if (confirmInput.input.value.trim() !== 'RESET')
+				return toast('warn', tr('Reset cancelled — type RESET in capitals to proceed.', 'Dibatalkan — taip RESET dalam huruf besar.'));
+			flash('reset').catch(() => {});
+			awaitReconnect(busy(tr('Resetting to factory defaults', 'Menetapkan semula ke tetapan asal'),
+				tr('Do not switch off the power. Quick Setup will open once the router restarts.', 'Jangan matikan kuasa. Persediaan Pantas akan dibuka selepas router dimulakan semula.')), 90000);
+		};
+		return card('warn', tr('Factory reset', 'Tetapan semula kilang'), null, h('div', { class: 'space-y-3' },
+			h('p', { class: 'text-sm opacity-80' }, tr('Erase all custom settings and return IDEAS WRT to first-boot defaults. Download a backup first.',
+				'Padam semua tetapan tersuai dan kembalikan IDEAS WRT ke tetapan asal. Muat turun sandaran dahulu.')),
+			h('div', { class: 'card-actions justify-end' },
+				h('button', { type: 'button', class: 'btn btn-outline btn-error btn-sm', onclick: go }, tr('Factory reset…', 'Tetapan semula kilang…')))));
 	}
 };

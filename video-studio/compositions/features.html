@@ -1,0 +1,108 @@
+<template>
+<div id="root" class="scene" data-composition-id="features" data-width="1920" data-height="1080" style="background:var(--deep)" data-layout-allow-overflow data-layout-allow-overlap>
+  <div class="grid-bg"></div>
+
+  <div class="tag f-tag" style="left:110px;top:88px;color:#c8e1da">Kuasa Pengguna Mahir · Ala Asuswrt-Merlin</div>
+  <div class="head f-head" style="left:106px;top:154px;width:1700px;font-size:80px;color:#fffdf8">
+    <span>Kawalan rangkaian</span>&nbsp;<strong>menyeluruh.</strong>
+  </div>
+
+  <div class="bento">
+    <div class="fcard fc1">
+      <div class="topbar tb1"></div>
+      <div class="icon-box">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#fbb03b" stroke-width="3" stroke-linecap="round">
+          <circle cx="18" cy="8" r="4"/><circle cx="8" cy="28" r="4"/><circle cx="28" cy="28" r="4"/>
+          <path d="M18 12v6M18 18l-8 6M18 18l8 6"/>
+        </svg>
+      </div>
+      <h3>Peta Rangkaian</h3>
+      <p>Pantau WAN, Wi-Fi dan setiap peranti aktif dalam satu paparan.</p>
+    </div>
+
+    <div class="fcard fc2">
+      <div class="topbar tb2"></div>
+      <div class="icon-box">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#fbb03b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 26 L12 16 L19 21 L32 8"/><path d="M24 8 H32 V16"/>
+        </svg>
+      </div>
+      <h3>Pemantau Trafik</h3>
+      <p>Graf muat turun &amp; muat naik masa nyata untuk jalur lebar rumah.</p>
+    </div>
+
+    <div class="fcard fc3">
+      <div class="topbar tb3"></div>
+      <div class="icon-box">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#fbb03b" stroke-width="3" stroke-linecap="round">
+          <path d="M6 26 A12 12 0 1 1 30 26"/><path d="M18 22 L25 14"/><circle cx="18" cy="22" r="2.5" fill="#fbb03b"/>
+        </svg>
+      </div>
+      <h3>SQM Anti-Bufferbloat</h3>
+      <p>Ping rendah semasa panggilan video dan permainan dalam talian.</p>
+    </div>
+
+    <div class="fcard fc4">
+      <div class="topbar tb4"></div>
+      <div class="icon-box">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#fbb03b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 4 L30 9 V18 C30 25 25 30 18 33 C11 30 6 25 6 18 V9 Z"/><path d="M13 18 L17 22 L24 14"/>
+        </svg>
+      </div>
+      <h3>Sekatan Iklan Pi-hole</h3>
+      <p>Tapis iklan dan penjejak terus di peringkat DNS seisi rumah.</p>
+    </div>
+
+    <div class="fcard fc5">
+      <div class="topbar tb5"></div>
+      <div class="icon-box">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#fbb03b" stroke-width="3" stroke-linecap="round">
+          <rect x="5" y="7" width="26" height="22" rx="4"/><path d="M11 16 L15 20 L11 24 M19 24 H25"/>
+        </svg>
+      </div>
+      <h3>Diagnostik Lengkap</h3>
+      <p>Ping, traceroute, log sistem dan uji kelajuan terus dari pelayar.</p>
+    </div>
+
+    <div class="fcard fc6">
+      <div class="topbar tb6"></div>
+      <div class="icon-box">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="#fbb03b" stroke-width="3" stroke-linecap="round">
+          <rect x="8" y="16" width="20" height="14" rx="4"/><path d="M12 16 V12 A6 6 0 0 1 24 12 V16"/>
+        </svg>
+      </div>
+      <h3>WireGuard VPN</h3>
+      <p>Terowong VPN pantas, ringan dan selamat terus pada router anda.</p>
+    </div>
+  </div>
+
+  <div class="cover"></div>
+  <div class="wipe"></div>
+</div>
+<script>
+  const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+  const a = (s, f, t, at) => tl.fromTo("#features " + s.split(",").join(", #features "), f, t, at);
+
+  a(".cover", { scaleY: 1 }, { scaleY: 0, duration: 0.42 }, 0);
+  a(".f-tag", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4 }, 0.22);
+  a(".f-head span, .f-head strong", { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.14 }, 0.4);
+
+  a(".fcard", { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.48, stagger: 0.14 }, 0.8);
+  // Sync each card topbar & gentle lift pulse to Leda's narration
+  const beats = [
+    [".tb1", ".fc1", 1.65],
+    [".tb2", ".fc2", 2.95],
+    [".tb3", ".fc3", 5.00],
+    [".tb4", ".fc4", 6.65],
+    [".tb5", ".fc5", 8.65],
+    [".tb6", ".fc6", 9.45],
+  ];
+  for (const [tb, fc, at] of beats) {
+    a(tb, { scaleX: 0 }, { scaleX: 1, duration: 0.55 }, at);
+    a(fc, { scale: 1 }, { scale: 1.03, duration: 0.28, repeat: 1, yoyo: true, ease: "sine.inOut" }, at);
+  }
+  a(".wipe", { scaleY: 0 }, { scaleY: 1, duration: 0.45, ease: "power3.inOut" }, 11.05);
+
+  window.__timelines["features"] = tl;
+</script>
+</template>

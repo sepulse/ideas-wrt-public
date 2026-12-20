@@ -1,0 +1,44 @@
+From f1a69091a9bcf4be9c18837f43fba4e20d284c74 Mon Sep 17 00:00:00 2001
+From: IDEAS WRT <stability@ideaswrt.invalid>
+Date: Sun, 20 Dec 2026 10:00:00 +0800
+Subject: [PATCH] airoha: en7523: gn630v: harden sysupgrade image validation
+
+gn630v_check_image() only checked the HDR2 magic and model string.
+A truncated file, oversized file, or stock TM firmware image (which
+also starts with HDR2 and EN7523,GN630, but puts rootfs inside the FIT
+rather than at 0x600000) would pass validation and overwrite the running
+bank. Also verify file size bounds (>6 MiB, <=22 MiB + metadata), the
+FIT magic at 0x100, and the SquashFS magic at 0x600000.
+---
+ .../airoha/en7523/base-files/lib/upgrade/platform.sh  | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
+index 81cff04..752c34d 100644
+--- a/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
++++ b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
+@@ -74,10 +74,21 @@ platform_do_upgrade_mikrotik_nand() {
+ # Skyworth GN630V: each flash bank holds HDR2 + FIT padded to 6 MiB, then
+ # squashfs, then the UBI overlay. Helpers in /lib/upgrade/alphawrt.sh.
+ gn630v_check_image() {
++	local size fit_magic sq_magic
++
+ 	[ "$(dd if="$1" bs=4 count=1 2>/dev/null)" = "HDR2" ] || {
+ 		echo "Not an HDR2 (tclinux) image"; return 1; }
+ 	[ "$(dd if="$1" bs=1 skip=92 count=12 2>/dev/null)" = "EN7523,GN630" ] || {
+ 		echo "HDR2 model is not EN7523,GN630"; return 1; }
++	size=$(wc -c < "$1" 2>/dev/null)
++	[ -n "$size" ] && [ "$size" -gt 6291456 ] && [ "$size" -le 23134208 ] || {
++		echo "GN630V image size out of range (expected >6 MiB, <=22 MiB + metadata)"; return 1; }
++	fit_magic=$(dd if="$1" bs=1 skip=256 count=4 2>/dev/null | hexdump -ve '1/1 "%02x"')
++	[ "$fit_magic" = "d00dfeed" ] || {
++		echo "Missing FIT header at 0x100"; return 1; }
++	sq_magic=$(dd if="$1" bs=64k skip=96 count=1 2>/dev/null | dd bs=4 count=1 2>/dev/null)
++	[ "$sq_magic" = "hsqs" ] || {
++		echo "Missing SquashFS at 0x600000 (stock image or wrong layout?)"; return 1; }
+ }
+ 
+ gn630v_do_upgrade() {
+-- 
+2.55.0.windows.5
+
