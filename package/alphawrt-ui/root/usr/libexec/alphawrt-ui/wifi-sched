@@ -5,8 +5,40 @@
 
 STATE=/etc/ideaswrt-wifi-sched.state
 
+# Compute cron day-of-week list for the "on" job.
+# When off_time > on_time (overnight sleep) and days != "*", shift each day
+# forward by +1 mod 7 (treating 7 as 0, deduplicated and sorted 0..6) so e.g.
+# Mon-Fri (1,2,3,4,5) sleeping 23:00-06:00 wakes Tue-Sat (2,3,4,5,6).
+shift_days() {
+	local off_t="$1" on_t="$2" days="$3"
+	[ "$days" = "*" ] && { echo "*"; return 0; }
+	awk -v off="$off_t" -v on="$on_t" -v days="$days" '
+		BEGIN {
+			split(off, a, ":"); split(on, b, ":")
+			shift = ((a[1] + 0) * 60 + (a[2] + 0) > (b[1] + 0) * 60 + (b[2] + 0)) ? 1 : 0
+			n = split(days, ds, ",")
+			for (i = 1; i <= n; i++) {
+				if (ds[i] !~ /^[0-7]$/) continue
+				d = (ds[i] + 0) % 7
+				if (shift) d = (d + 1) % 7
+				seen[d] = 1
+			}
+			out = ""
+			for (d = 0; d <= 6; d++) {
+				if (seen[d]) out = (out == "" ? d : out "," d)
+			}
+			print out
+		}
+	'
+}
+
 case "$1" in
 on|off) action="$1" ;;
+shift-days)
+	[ $# -eq 4 ] || exit 2
+	shift_days "$2" "$3" "$4"
+	exit 0
+	;;
 *) exit 2 ;;
 esac
 

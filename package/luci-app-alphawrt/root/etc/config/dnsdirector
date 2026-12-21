@@ -1,0 +1,8 @@
+config global 'global'
+	option enabled '0'
+	option mode 'router'
+	option strict_dot '0'
+	option block_doh '0'
+	option custom1 ''
+	option custom2 ''
+	option custom3 ''

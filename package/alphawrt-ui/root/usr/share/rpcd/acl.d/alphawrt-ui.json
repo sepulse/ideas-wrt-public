@@ -54,12 +54,6 @@
 					"status",
 					"topology"
 				],
-				"alphawrt-pihole": [
-					"status",
-					"presets",
-					"stats",
-					"lists"
-				],
 				"luci.wireguard": [
 					"getWgInstances"
 				],
@@ -73,6 +67,9 @@
 				"ideas.tools": [
 					"telemetry",
 					"traffic",
+					"traffic_history",
+					"connections",
+					"routes",
 					"ping",
 					"traceroute",
 					"nslookup",
@@ -91,7 +88,7 @@
 				"system",
 				"omci",
 				"xpon",
-				"pihole",
+				"dnsdirector",
 				"sqm"
 			],
 			"cgi-io": [
@@ -173,12 +170,6 @@
 				"alphawrt-synproxy": [
 					"set"
 				],
-				"alphawrt-pihole": [
-					"set",
-					"update",
-					"pause",
-					"set_lists"
-				],
 				"luci.wireguard": [
 					"generateKeyPair",
 					"getPublicAndPrivateKeyFromPrivate",
@@ -204,7 +195,7 @@
 				"system",
 				"network",
 				"alphawrt",
-				"pihole",
+				"dnsdirector",
 				"sqm"
 			]
 		}

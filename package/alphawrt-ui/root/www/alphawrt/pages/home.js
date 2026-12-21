@@ -2,10 +2,11 @@
  * Interactive Network Map & one-glance health dashboard (TP-Link/ASUS simplicity
  * in Basic mode; full interactive topology + Asuswrt-Merlin telemetry in Advanced).
  */
-import { h, firmwareName, family, icon, badge, rows, toast, redraw, fmtTime } from '../lib/ui.js';
+import { h, firmwareName, family, icon, badge, rows, fmtTime } from '../lib/ui.js';
 import { networkArt } from '../lib/art.js';
 import { t, tr, getLang } from '../lib/i18n.js';
-import { routerMode, call, maybe, uci, list } from '../lib/rpc.js';
+import { routerMode, maybe, uci } from '../lib/rpc.js';
+import { dnsDirectorSummary } from '../lib/dns.js';
 import line from '../lib/line.js';
 import { usage, fmtRate, sparklineSvg } from '../lib/stats.js';
 
@@ -25,20 +26,6 @@ const band = w => bands[uci.get('wireless', w.device, 'band')] || 'Wi-Fi';
 const enabled = w => w.disabled != '1' && uci.get('wireless', w.device, 'disabled') != '1';
 const isGuestIface = w => /^guest_/.test(w['.name'] || '') || w.network == 'guest';
 
-function dnsLabel() {
-	const dm = uci.get('dhcp', '@dnsmasq[0]') || {};
-	const srv = list(dm.server).filter(s => !s.startsWith('/'));
-	if (dm.noresolv != '1' || !srv.length) return tr('ISP Automatic', 'Automatik ISP');
-	if (srv.some(s => s.startsWith('127.0.0.1#'))) return 'DNSProxy (Encrypted)';
-	const joined = srv.join(' ');
-	if (joined.includes('9.9.9.9')) return 'Quad9 Secure';
-	if (joined.includes('1.1.1.3')) return 'Cloudflare Family';
-	if (joined.includes('1.1.1.1')) return 'Cloudflare 1.1.1.1';
-	if (joined.includes('94.140.14.14')) return 'AdGuard DNS';
-	if (joined.includes('8.8.8.8')) return 'Google DNS';
-	return srv[0];
-}
-
 function summary(title, target, action, body, pill = null) {
 	return h('section', { class: 'summary' },
 		h('div', { class: 'summary-title' },
@@ -48,7 +35,7 @@ function summary(title, target, action, body, pill = null) {
 }
 
 function overviewContent(state, hasWifi, up, switchMode) {
-	const { isAp, siteName, wifiIfaces, assoc, clients, sys, wanIp, ispName, memPct, cpuPct, rxBps, txBps, rxHist, txHist, pi, piStats, tel, sqmOn } = state;
+	const { isAp, siteName, wifiIfaces, assoc, clients, sys, wanIp, ispName, memPct, cpuPct, rxBps, txBps, rxHist, txHist, ds, tel, sqmOn } = state;
 	const item = (ic, label, detail, sub, target, cls = '') => h(target ? 'a' : 'div',
 		{ href: target && '#/' + target, class: 'path-item ' + cls, 'data-control': target },
 		networkArt(ic), h('strong', {}, label), h('span', {}, detail), sub && h('small', { class: 'path-sub' }, sub));
@@ -100,38 +87,21 @@ function overviewContent(state, hasWifi, up, switchMode) {
 			} }, icon('qr'), tr('Show Wi-Fi QR code', 'Papar kod QR Wi-Fi'))),
 		sameName ? h('span', { class: 'badge badge-soft badge-primary badge-xs' }, 'Smart Connect') : null);
 
-	/* 3. DNS & Ad-Blocking (Pi-hole / DNS Director) Card */
-	const piActive = pi?.available && pi?.enabled && pi?.running;
-	const piPaused = piActive && pi.blocking == 'disabled';
+	/* 3. DNS Director Card */
 	const dnsCard = summary(
-		tr('DNS & Ad-Blocking', 'DNS & Sekatan Iklan'), pi?.available ? 'pihole' : 'wan', tr('Configure', 'Tetapkan'),
+		t('nav_dns'), 'dns', tr('Configure', 'Tetapkan'),
 		h('div', { class: 'p-4 sm:px-5 space-y-3' },
-			piActive ? [
-				h('div', { class: 'grid grid-cols-2 gap-3' },
-					h('div', { class: 'stat-pill' },
-						h('span', { class: 'text-xs opacity-70' }, tr('Blocked (24h)', 'Disekat (24j)')),
-						h('strong', { class: 'text-base font-bold text-primary tabular-nums' }, `${(piStats?.percent || 0).toFixed(1)}%`)),
-					h('div', { class: 'stat-pill' },
-						h('span', { class: 'text-xs opacity-70' }, tr('DNS Queries', 'Pertanyaan DNS')),
-						h('strong', { class: 'text-base font-bold tabular-nums' }, Number(piStats?.queries || 0).toLocaleString()))),
-				h('div', { class: 'flex items-center justify-between gap-2 pt-1 border-t border-base-300 text-xs' },
-					h('span', { class: 'opacity-75' }, `Pi-hole · ${Number(pi.domains || 0).toLocaleString()} ${tr('domains', 'domain')}`),
-					h('button', { type: 'button', class: 'btn btn-xs btn-outline', onclick: async () => {
-						const r = await call('alphawrt-pihole', 'pause', { minutes: piPaused ? 0 : 15 }).catch(() => ({ error: 'failed' }));
-						if (!r.error) { toast('ok', piPaused ? tr('Ad-blocking resumed.', 'Sekatan iklan disambung.') : tr('Paused for 15 min.', 'Dijeda selama 15 min.')); redraw(); }
-					} }, piPaused ? tr('Resume', 'Sambung') : tr('Pause 15m', 'Jeda 15m')))
-			] : [
-				h('div', { class: 'flex items-center gap-3' },
-					h('span', { class: 'text-primary' }, icon('shield', 'size-6')),
-					h('div', { class: 'min-w-0' },
-						h('div', { class: 'font-semibold text-sm' }, dnsLabel()),
-						h('div', { class: 'text-xs opacity-70' }, tr('DNS Director active for all LAN clients.', 'DNS Director aktif untuk semua peranti LAN.')))),
-				h('div', { class: 'text-xs opacity-70 pt-1 border-t border-base-300' },
-					tr('Choose Quad9, Cloudflare Family, AdGuard DNS or encrypted DNSProxy in Internet → DNS.',
-						'Pilih Quad9, Cloudflare Family, AdGuard DNS atau DNSProxy di Internet → DNS.'))
-			]),
-		piActive ? badge(piPaused ? 'warn' : 'ok', piPaused ? tr('Paused', 'Dijeda') : tr('Blocking', 'Menyekat'))
-			: badge('ok', 'DNS'));
+			h('div', { class: 'grid grid-cols-2 gap-3' },
+				h('div', { class: 'stat-pill' },
+					h('span', { class: 'text-xs opacity-70' }, t('dns_global')),
+					h('strong', { class: 'text-sm font-bold text-primary truncate' }, ds.enabled ? ds.modeLabel : tr('Off', 'Mati'))),
+				h('div', { class: 'stat-pill' },
+					h('span', { class: 'text-xs opacity-70' }, t('dns_clients')),
+					h('strong', { class: 'text-sm font-bold tabular-nums' }, `${ds.clientCount} ${tr('rules', 'peraturan')}`))),
+			h('div', { class: 'flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-base-300 text-xs' },
+				h('span', { class: 'opacity-80 truncate' }, ds.upstream),
+				ds.antiBypass && h('span', { class: 'badge badge-soft badge-success badge-xs' }, t('dns_antibypass')))),
+		ds.enabled ? badge('ok', tr('Active', 'Aktif')) : badge('off', tr('Off', 'Mati')));
 
 	/* 4. Connected Devices & Router Health Card */
 	const temp = tel?.temps?.[0];
@@ -180,7 +150,7 @@ export default {
 			maybe('system', 'board'),
 			advanced && maybe('alphawrt', 'banks'),
 			maybe('alphawrt', 'presets'),
-			uci.load('alphawrt', 'network', 'wireless', 'dhcp', 'sqm', 'dnsproxy')
+			uci.load('alphawrt', 'network', 'wireless', 'dhcp', 'sqm', 'dnsproxy', 'dnsdirector')
 		]);
 		const presets = presetsRes?.presets || [];
 
@@ -210,7 +180,7 @@ export default {
 
 		const draw = () => {
 			if (!latestState) return;
-			const { isAp, mode, siteName, lanUp, wanUp, lanIp, wanIp, ispName, totalClients, wifiMacs, wifiIfaces, assoc, radios, clients, st, sys, memPct, cpuPct, rxBps, txBps, tel, sqmOn, pi } = latestState;
+			const { isAp, mode, siteName, lanUp, wanUp, lanIp, wanIp, ispName, totalClients, wifiMacs, wifiIfaces, assoc, radios, clients, st, sys, memPct, cpuPct, rxBps, txBps, tel, sqmOn, ds } = latestState;
 
 			const focus = main.contains(document.activeElement) && document.activeElement.dataset.control;
 			const up = mode == 'bridge' ? st?.state == 5 : isAp ? lanUp : wanUp;
@@ -236,8 +206,8 @@ export default {
 					temp ? `${temp.temp_c} °C · ${tel?.conntrack?.count || 0} conn` : `${tel?.conntrack?.count || 0} ${tr('connections', 'sambungan')}`, '#/system'),
 				pill('gauge', 'QoS / SQM', sqmOn ? tr('CAKE Active', 'CAKE Aktif') : tr('Off', 'Mati'),
 					ispName || 'WAN', '#/wan'),
-				pill('shield', tr('DNS / Ad-Block', 'DNS / Sekatan'), pi?.enabled && pi?.running ? 'Pi-hole On' : dnsLabel(),
-					`${totalClients} ${t('devices_unit')}`, pi?.available ? '#/pihole' : '#/wan'));
+				pill('shield', t('nav_dns'), ds.enabled ? ds.modeLabel : ds.upstream,
+					ds.enabled ? `${ds.clientCount} ${tr('rules', 'peraturan')}${ds.antiBypass ? ' · ' + t('dns_antibypass') : ''}` : tr('Off · Tap to configure', 'Mati · Tetapkan'), '#/dns'));
 
 			const node = (id, symbol, label, detail, extra) => h('button', {
 				type: 'button', class: 'map-node', 'data-control': 'node-' + id,
@@ -281,7 +251,7 @@ export default {
 						[ t('lbl_lan_ip'), h('span', { class: 'font-mono' }, lanIp) ],
 						isAp && [ t('lbl_fallback_ip'), uci.get('network', 'lan_mgmt', 'ipaddr') || '—' ],
 						[ t('lbl_dhcp'), uci.get('dhcp', 'lan', 'ignore') == '1' ? t('off') : t('st_active') ],
-						[ 'DNS', dnsLabel() ],
+						[ 'DNS', `${ds.upstream}${ds.enabled ? ` · ${ds.modeLabel}` : ''}` ],
 						['combo', 'bridge', 'halfbridge'].includes(mode) && [ t('lbl_fibre_rx'), rx == null ? 'No light' : `${rx.toFixed(1)} dBm` ],
 						sys.uptime && [ t('lbl_uptime'), fmtTime(sys.uptime) ]
 					]),
@@ -354,7 +324,7 @@ export default {
 			const ispName = ispObj?.short || ispObj?.name || '';
 
 			const wifiIfaces = uci.sections('wireless', 'wifi-iface');
-			const [ st, ifaces, leases, wstatus, sys, cpuRes, traf, tel, pi ] = await Promise.all([
+			const [ st, ifaces, leases, wstatus, sys, cpuRes, traf, tel ] = await Promise.all([
 				(advanced || mode == 'bridge') && maybe('alphawrt.fibre', 'status').then(r => r.status || {}),
 				maybe('network.interface', 'dump').then(r => r.interface || []),
 				maybe('luci-rpc', 'getDHCPLeases', { family: 4 }).then(r => r.dhcp_leases || []),
@@ -362,10 +332,8 @@ export default {
 				maybe('system', 'info'),
 				maybe('alphawrt', 'cpu').then(r => r.cpu || []),
 				maybe('ideas.tools', 'traffic', {}, null),
-				maybe('ideas.tools', 'telemetry', {}, {}),
-				maybe('alphawrt-pihole', 'status', {}, null)
+				maybe('ideas.tools', 'telemetry', {}, {})
 			]);
-			const piStats = pi?.enabled && pi?.running ? await maybe('alphawrt-pihole', 'stats', {}, null) : null;
 
 			let cpuPct = null;
 			if (cpuRes.length && prevCpu && prevCpu.length == cpuRes.length) {
@@ -407,6 +375,8 @@ export default {
 			const memPct = mem.total ? Math.round(((mem.total - (mem.available ?? mem.free ?? 0)) / mem.total) * 100) : 0;
 			const sqmOn = uci.sections('sqm', 'queue').some(q => q.enabled == '1');
 
+			const ds = dnsDirectorSummary();
+
 			if (advanced) await u.tick();
 
 			latestState = {
@@ -416,7 +386,7 @@ export default {
 				wanIp: wan?.['ipv4-address']?.[0]?.address || '',
 				totalClients: clients.length, clients,
 				wifiMacs, wifiIfaces, assoc, radios, st, sys, memPct, cpuPct,
-				rxBps, txBps, rxHist, txHist, tel, pi, piStats, sqmOn
+				rxBps, txBps, rxHist, txHist, tel, ds, sqmOn
 			};
 			draw();
 		};

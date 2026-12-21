@@ -1,0 +1,2701 @@
+<!DOCTYPE html>
+<html lang="ms" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IDEAS WRT 1.0.0-public-rc1 (Pasca-Fasa 3) — Inventori Fungsi &amp; Penanda Aras Asuswrt-Merlin</title>
+  <meta name="description" content="Laporan audit teknikal kod sumber IDEAS WRT 1.0.0-public-rc1 pasca-Fasa 3 (Skyworth GN630V AX3000 / EN7523), katalog fungsi interaktif, pelaksanaan DNS Director kendiri tanpa Pi-hole, matriks pariti Asuswrt-Merlin, dan status pelan tindakan P0–P2.">
+  <style>
+    :root {
+      --paper: #fffefa;
+      --surface: #ffffff;
+      --cream: #f6f2e8;
+      --mist: #e3f2ed;
+      --ink: #073f35;
+      --petrol: #103f42;
+      --deep: #07352f;
+      --abyss: #061e20;
+      --secondary: #405d59;
+      --muted: #5b746f;
+      --link: #006b60;
+      --hover: #054d40;
+      --mango: #ffb83e;
+      --sun: #ffd079;
+      --amber: #eba12f;
+      --rule: #d2ddd6;
+      --rule-strong: #b6c8be;
+      --code-bg: #eef4f1;
+      --code-ink: #0c4b42;
+
+      --ok: #11613b;
+      --ok-bg: #e7f6ee;
+      --ok-bd: #b7dfc9;
+
+      --warn: #8a5200;
+      --warn-bg: #fff5e0;
+      --warn-bd: #f0cf8e;
+
+      --err: #a52d25;
+      --err-bg: #fdf0ee;
+      --err-bd: #f1beb9;
+
+      --info: #164e63;
+      --info-bg: #e8f4f8;
+      --info-bd: #b9dce8;
+
+      --neutral: #3d524e;
+      --neutral-bg: #edf1ef;
+      --neutral-bd: #cbd5d1;
+
+      --shadow-sm: 0 1px 2px rgba(7, 53, 47, 0.06);
+      --shadow-md: 0 6px 20px rgba(7, 53, 47, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+
+      --serif: Georgia, "Times New Roman", Times, serif;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --nav-h: 62px;
+    }
+
+    [data-theme="dark"] {
+      --paper: #061c1e;
+      --surface: #0b2629;
+      --cream: #103135;
+      --mist: #123c3f;
+      --ink: #ecf5f2;
+      --petrol: #144448;
+      --deep: #041315;
+      --abyss: #030e10;
+      --secondary: #a8c7c1;
+      --muted: #84a7a0;
+      --link: #56d8c0;
+      --hover: #83e6d3;
+      --mango: #ffb83e;
+      --sun: #ffd079;
+      --amber: #f5b44c;
+      --rule: #1e464a;
+      --rule-strong: #2b5d62;
+      --code-bg: #0f3236;
+      --code-ink: #89e5d3;
+
+      --ok: #6ee7a8;
+      --ok-bg: rgba(17, 97, 59, 0.28);
+      --ok-bd: rgba(110, 231, 168, 0.32);
+
+      --warn: #ffd27d;
+      --warn-bg: rgba(235, 161, 47, 0.2);
+      --warn-bd: rgba(255, 210, 125, 0.35);
+
+      --err: #ff9c94;
+      --err-bg: rgba(165, 45, 37, 0.28);
+      --err-bd: rgba(255, 156, 148, 0.35);
+
+      --info: #7dd3fc;
+      --info-bg: rgba(22, 78, 99, 0.36);
+      --info-bd: rgba(125, 211, 252, 0.32);
+
+      --neutral: #c0d6d1;
+      --neutral-bg: rgba(148, 184, 177, 0.16);
+      --neutral-bd: rgba(148, 184, 177, 0.28);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--nav-h) + 18px);
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 15.5px;
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, h4, p, ul, ol, figure, dl, dd, pre {
+      margin: 0;
+    }
+
+    a {
+      color: var(--link);
+      text-decoration: none;
+    }
+
+    a:hover {
+      color: var(--hover);
+      text-decoration: underline;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 0.14em 0.42em;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+
+    /* Sticky Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: var(--nav-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--rule);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--petrol);
+      color: var(--mango);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      display: block;
+      line-height: 1.1;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 4px 0;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-links a {
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--secondary);
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      background: var(--mist);
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--rule);
+      background: var(--cream);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--link);
+      background: var(--mist);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, var(--petrol) 0%, var(--deep) 100%);
+      color: #f4faf7;
+      border-radius: 18px;
+      padding: clamp(24px, 4vw, 40px);
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: var(--shadow-md);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 92% 14%, rgba(255, 184, 62, 0.2), transparent 44%);
+      pointer-events: none;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: rgba(255, 255, 255, 0.12);
+      color: #eef8f5;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .hero-pill.accent {
+      background: rgba(255, 184, 62, 0.2);
+      color: #ffd98a;
+      border-color: rgba(255, 184, 62, 0.42);
+    }
+
+    .hero-pill.pass {
+      background: rgba(46, 204, 113, 0.22);
+      color: #9bf3c1;
+      border-color: rgba(155, 243, 193, 0.38);
+    }
+
+    .hero h1 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(1.75rem, 3.2vw, 2.65rem);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-lead {
+      max-width: 80ch;
+      color: #cde3dd;
+      font-size: 15.5px;
+      margin-bottom: 18px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      font-size: 13px;
+      color: #b4d4cc;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-meta strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Sections */
+    .section {
+      margin-top: 40px;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid var(--rule);
+    }
+
+    .section-num {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--link);
+      margin-bottom: 4px;
+    }
+
+    .section-head h2 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(1.45rem, 2.3vw, 2rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+
+    .section-desc {
+      color: var(--secondary);
+      font-size: 14.5px;
+      max-width: 74ch;
+      margin-top: 6px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kpi-label {
+      font-size: 12.2px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 1.48rem;
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .kpi-sub {
+      font-size: 13px;
+      color: var(--secondary);
+      line-height: 1.45;
+    }
+
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--cream);
+      border: 1px solid var(--rule);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--link), #189c84);
+    }
+
+    .bar-fill.amber {
+      background: linear-gradient(90deg, var(--amber), var(--mango));
+    }
+
+    .parity-mini {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      border: 1px solid var(--rule);
+      border-left-width: 4px;
+      background: var(--surface);
+      margin-bottom: 18px;
+    }
+
+    .callout.critical {
+      background: var(--err-bg);
+      border-color: var(--err-bd);
+      border-left-color: var(--err);
+    }
+
+    .callout.warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-bd);
+      border-left-color: var(--amber);
+    }
+
+    .callout.ok {
+      background: var(--ok-bg);
+      border-color: var(--ok-bd);
+      border-left-color: var(--ok);
+    }
+
+    .callout.info {
+      background: var(--mist);
+      border-color: var(--rule);
+      border-left-color: var(--link);
+    }
+
+    .callout-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .callout p {
+      font-size: 14.5px;
+      color: var(--ink);
+    }
+
+    .callout p + p {
+      margin-top: 8px;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge-ok {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border-color: var(--ok-bd);
+    }
+
+    .badge-warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-color: var(--warn-bd);
+    }
+
+    .badge-err {
+      background: var(--err-bg);
+      color: var(--err);
+      border-color: var(--err-bd);
+    }
+
+    .badge-info {
+      background: var(--info-bg);
+      color: var(--info);
+      border-color: var(--info-bd);
+    }
+
+    .badge-neutral {
+      background: var(--neutral-bg);
+      color: var(--neutral);
+      border-color: var(--neutral-bd);
+    }
+
+    /* Controls Bar */
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1 1 280px;
+      max-width: 480px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 9px 14px 9px 36px;
+      border-radius: 9px;
+      border: 1px solid var(--rule-strong);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--link);
+      box-shadow: 0 0 0 3px rgba(0, 107, 96, 0.15);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .filter-btn {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--rule);
+      background: var(--paper);
+      color: var(--secondary);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--link);
+      color: var(--ink);
+    }
+
+    .filter-btn.active {
+      background: var(--petrol);
+      color: #ffffff;
+      border-color: var(--petrol);
+    }
+
+    [data-theme="dark"] .filter-btn.active {
+      background: var(--link);
+      color: #041d1f;
+      border-color: var(--link);
+    }
+
+    .filter-count {
+      opacity: 0.78;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      margin-left: 3px;
+    }
+
+    .result-meta {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cat-select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--rule-strong);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Catalog Cards */
+    .catalog-group {
+      margin-bottom: 22px;
+    }
+
+    .catalog-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--cream);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+    }
+
+    .catalog-group-head h3 {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+    }
+
+    .feat-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: border-color 0.15s ease;
+    }
+
+    .feat-card:hover {
+      border-color: var(--rule-strong);
+    }
+
+    .feat-card.status-isu {
+      border-left: 4px solid var(--err);
+    }
+
+    .feat-card.status-sisa {
+      border-left: 4px solid var(--amber);
+    }
+
+    .feat-card.status-pilihan {
+      border-left: 4px solid var(--info);
+    }
+
+    .feat-card.status-aktif-new {
+      border-left: 4px solid var(--ok);
+    }
+
+    .feat-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .feat-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .feat-body {
+      font-size: 13.8px;
+      color: var(--secondary);
+      line-height: 1.55;
+    }
+
+    .feat-paths {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--rule);
+      margin-top: auto;
+    }
+
+    .feat-paths code {
+      font-size: 11.5px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--rule-strong);
+      border-radius: var(--radius);
+      color: var(--muted);
+    }
+
+    /* Tables */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+
+    .table-card-head {
+      padding: 14px 18px;
+      background: var(--cream);
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .table-card-head h3 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.8px;
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--mist);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--rule);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+      color: var(--secondary);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover td {
+      background: rgba(0, 107, 96, 0.035);
+    }
+
+    tbody td:first-child {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* Architecture Diagram Box */
+    .arch-box {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      margin-top: 18px;
+    }
+
+    .arch-box h3 {
+      font-size: 16.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .arch-sub {
+      font-size: 13.8px;
+      color: var(--secondary);
+      margin-bottom: 16px;
+    }
+
+    .flow-diagram {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .flow-step {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-sm);
+      padding: 13px 14px;
+      position: relative;
+    }
+
+    .flow-step-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--mist);
+      color: var(--link);
+      margin-bottom: 6px;
+    }
+
+    .flow-step h4 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--ink);
+    }
+
+    .flow-step p {
+      font-size: 13px;
+      color: var(--secondary);
+      line-height: 1.5;
+    }
+
+    .arch-pillars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--rule);
+    }
+
+    .arch-pillar {
+      font-size: 13.3px;
+      color: var(--secondary);
+      background: var(--cream);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      border: 1px solid var(--rule);
+    }
+
+    .arch-pillar strong {
+      color: var(--ink);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    /* Stability Grid */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .panel h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .clean-list {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 14px;
+      color: var(--secondary);
+    }
+
+    .clean-list li strong {
+      color: var(--ink);
+    }
+
+    .issue-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .issue-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-left: 4px solid var(--err);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .issue-card.sev-ok {
+      border-left-color: var(--ok);
+    }
+
+    .issue-card.sev-med {
+      border-left-color: var(--amber);
+    }
+
+    .issue-card.sev-low {
+      border-left-color: var(--info);
+    }
+
+    .issue-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .issue-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--ink);
+    }
+
+    .issue-desc {
+      font-size: 13.5px;
+      color: var(--secondary);
+      line-height: 1.52;
+    }
+
+    /* HIL Mini Strip */
+    .hil-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .hil-chip {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    .hil-chip strong {
+      font-family: var(--mono);
+      color: var(--ink);
+      margin-right: 4px;
+    }
+
+    .hil-chip span {
+      color: var(--secondary);
+    }
+
+    /* Action Plan Cards */
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 14px;
+    }
+
+    .plan-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .plan-card.p0 {
+      border-top: 4px solid var(--err);
+    }
+
+    .plan-card.p1 {
+      border-top: 4px solid var(--amber);
+    }
+
+    .plan-card.p2 {
+      border-top: 4px solid var(--link);
+    }
+
+    .plan-card.is-done {
+      border-top-color: var(--ok);
+    }
+
+    .plan-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .plan-badges {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .plan-id {
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .plan-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .plan-points {
+      padding-left: 18px;
+      font-size: 13.6px;
+      color: var(--secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .plan-points strong {
+      color: var(--ink);
+    }
+
+    .plan-foot {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--rule);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    /* Footer */
+    .footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--rule);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Responsive */
+    @media (max-width: 760px) {
+      .brand-sub {
+        display: none;
+      }
+      .catalog-grid,
+      .issue-grid,
+      .plan-grid,
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 0 12px;
+      }
+      .container {
+        padding: 18px 14px 48px;
+      }
+    }
+
+    /* Print-Friendly Styles */
+    @media print {
+      :root, [data-theme="dark"] {
+        --paper: #ffffff;
+        --surface: #ffffff;
+        --cream: #f5f5f5;
+        --mist: #eef3f1;
+        --ink: #111111;
+        --secondary: #333333;
+        --muted: #555555;
+        --rule: #cccccc;
+        --code-bg: #f0f0f0;
+        --code-ink: #111111;
+      }
+      body {
+        font-size: 11pt;
+        background: #ffffff !important;
+        color: #111111 !important;
+      }
+      .topbar, .controls, .no-print {
+        display: none !important;
+      }
+      .container {
+        max-width: 100%;
+        padding: 0;
+      }
+      .hero {
+        background: #103f42 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        box-shadow: none;
+      }
+      .feat-card, .plan-card, .issue-card, .kpi-card, .table-card, .panel, .callout, .arch-box {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+      .section {
+        margin-top: 24px;
+      }
+      .catalog-grid, .plan-grid, .issue-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#ringkasan" class="brand" style="text-decoration:none">
+        <span class="brand-mark">IW</span>
+        <span>
+          IDEAS WRT
+          <span class="brand-sub">Audit Pasca-Fasa 3 &amp; Penanda Aras Merlin</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi bahagian">
+        <a href="#ringkasan">1. Ringkasan</a>
+        <a href="#katalog">2. Katalog</a>
+        <a href="#dns-director">3. DNS Director</a>
+        <a href="#pariti">4. Pariti Merlin</a>
+        <a href="#kestabilan">5. Kestabilan 24/7</a>
+        <a href="#pelan">6. Pelan P0–P2</a>
+      </nav>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="Tukar tema Cerah atau Gelap">
+          <span id="themeIcon" aria-hidden="true">&#9790;</span>
+          <span id="themeLabel">Gelap</span>
+        </button>
+        <button type="button" class="icon-btn" id="printBtn" aria-label="Cetak laporan">Cetak</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- SECTION 1: RINGKASAN EKSEKUTIF -->
+    <section id="ringkasan">
+      <div class="hero">
+        <div class="hero-top">
+          <span class="hero-pill">IDEAS WRT 1.0.0-public-rc1 · Pasca-Fasa 3</span>
+          <span class="hero-pill pass">167/167 Ujian Sintaks &amp; Unit PASS</span>
+          <span class="hero-pill pass">DNS Director Kendiri (Tanpa Pi-hole) · Siap Kod</span>
+          <span class="hero-pill accent">Menunggu: Binaan Semula CI Linux &amp; HIL A1–A14</span>
+        </div>
+        <h1>Inventori Fungsi &amp; Penanda Aras Teknikal Asuswrt-Merlin / XWRT-Merlin</h1>
+        <p class="hero-lead">
+          Laporan status terkini <strong>IDEAS WRT <code>1.0.0-public-rc1</code></strong> bagi penghala GPON
+          <strong>Skyworth GN630V AX3000 (Putih · Airoha EN7523)</strong> selepas penyempurnaan keempat-empat trek
+          <strong>Naik Taraf Fasa 3</strong> (enjin DNS Director kendiri tanpa Pi-hole, pembaikan kestabilan P0/P1, Simple UI
+          <code>#/dns</code> + Netstat/Routes/24j dalam bajet 128 KiB, dan pembersihan sisa Pi-hole pada laman web &amp; skrip video).
+        </p>
+        <div class="hero-meta">
+          <span><strong>Sasaran:</strong> <code>airoha/en7523</code> (2&times; Cortex-A53 AArch32, 512 MB DDR, 256 MiB SPI-NAND)</span>
+          <span><strong>Rangkaian:</strong> MT7530 4&times; GbE · MT7916 Wi-Fi 6 · EN7571 xPON</span>
+          <span><strong>Teras:</strong> OpenWrt <code>40dae2d993</code> (+22 tampalan) · Kernel <code>fcecadf417</code> (+23 tampalan)</span>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Pengesahan Kod Fasa 3 &amp; CI</span>
+          <div class="kpi-value" style="color:var(--ok)">167 / 167 PASS</div>
+          <div class="kpi-sub">
+            <code>test_syntax.py</code> (167 lulus), <code>dnsdirector</code> (52/52 asersi), <code>check-public.py</code> LULUS.
+            Binaan rujukan CI <code>#50636212341</code> PASS; <strong>binaan semula CI Linux &amp; HIL A1–A14 masih menunggu</strong>.
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">Bajet Simple UI (Gzipped)</span>
+          <div class="kpi-value">130,193 / 131,072 B</div>
+          <div class="bar-track" aria-label="Penggunaan bajet Simple UI 99.3 peratus">
+            <div class="bar-fill" style="width:99.3%"></div>
+          </div>
+          <div class="kpi-sub">
+            LULUS <code>check-public.py</code> (baki <strong>879 B</strong>; <code>build.sh --check</code>: <code>130,381 B</code>)
+            dengan <code>pages/dns.js</code>, Netstat, Routes &amp; graf 24j selepas membuang <code>pages/pihole.js</code>.
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">Bajet Flash (Rujukan CI #50636212341)</span>
+          <div class="kpi-value">9.37 / 14.00 MiB</div>
+          <div class="bar-track" aria-label="Penggunaan flash rootfs rujukan 66.9 peratus">
+            <div class="bar-fill amber" style="width:66.9%"></div>
+          </div>
+          <div class="kpi-sub">
+            Kernel <code>4.29 / 6.00 MiB</code> (71.5%) &middot; Rootfs <code>9.37 / 14.00 MiB</code> (baki <strong>4.63 MiB</strong>;
+            delta kecil <code>etherwake</code> + <code>ddns-scripts</code> + <code>dnsdirector</code> akan disahkan pada binaan semula CI Linux).
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">Pariti vs Merlin (Pasca-Fasa 3 · 9 Domain)</span>
+          <div class="kpi-value">6 / 2 / 1</div>
+          <div class="parity-mini">
+            <span class="badge badge-ok">6 Setara / Lebih Baik</span>
+            <span class="badge badge-warn">2 Separa</span>
+            <span class="badge badge-err">1 Jurang</span>
+          </div>
+          <div class="kpi-sub">
+            Meningkat daripada <code>4/3/2</code>: <strong>DNS Director</strong> &amp; <strong>SQM+PPE</strong> kini naik ke <em>Setara / Lebih Baik</em>;
+            hanya <strong>VPN Director</strong> (klien keluar/PBR) kekal sebagai jurang utama.
+          </div>
+        </div>
+      </div>
+
+      <div class="callout ok">
+        <div class="callout-title">
+          <span class="badge badge-ok">Selesai di Peringkat Kod</span>
+          Hala Tuju DNS Director Sahaja (Tanpa Pi-hole) Terlaksana Sepenuhnya
+        </div>
+        <p>
+          Keempat-empat trek Fasa 3 telah disiapkan tanpa memasukkan Pi-hole ke dalam binaan lalai 14 MiB:
+          <strong>(1)</strong> Backend <code>table inet alphawrt_dnsdir</code> kendiri (<code>dstnat</code> Port 53 + <code>forward filter - 10</code> Port 853/IPv6 anti-bocor + DoH NXDOMAIN);
+          <strong>(2)</strong> Simple UI <code>#/dns</code> + modal <code>Devices</code> + suis atomik SQM/offload + Netstat/Routes/24j Trafik dalam bajet <code>130,193 B</code>;
+          <strong>(3)</strong> Kestabilan 24/7 (<code>respawn 3600 5 0</code>, sync flash 12j, pembaikan overnight <code>wifi-sched</code>, <code>etherwake</code> + <code>ddns-scripts</code>);
+          <strong>(4)</strong> Sifar rujukan Pi-hole/Speedtest yang tinggal pada <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>.
+          Langkah seterusnya ialah <strong>binaan semula CI Linux</strong> dan <strong>ujian perkakasan HIL A1–A14</strong> pada GN630V sebenar.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 2: KATALOG FUNGSI LENGKAP (INTERAKTIF) -->
+    <section id="katalog" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-num">Bahagian 02</span>
+          <h2>Katalog Fungsi Lengkap (Interaktif · Pasca-Fasa 3)</h2>
+          <p class="section-desc">
+            Semua 7 kategori fungsi <code>ideas-wrt-public</code> yang dikemas kini dengan laluan fail baharu Fasa 3, status pemasangan sebenar
+            dalam <code>config/gn630v.config</code>, baki item tertangguh, serta jadual penuh 16 profil ISP Malaysia &amp; serantau.
+          </p>
+        </div>
+      </div>
+
+      <div class="controls no-print" aria-label="Kawalan carian dan penapis katalog">
+        <div class="controls-row">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">&#128269;</span>
+            <input type="search" id="catalogSearch" class="search-input" placeholder="Cari fungsi, pakej, ISP, atau laluan fail (cth. dnsdirector, etherwake, ddns-scripts, traf.hist)..." autocomplete="off">
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <label for="catSelect" style="font-size:13px;font-weight:600;color:var(--muted)">Kategori:</label>
+            <select id="catSelect" class="cat-select">
+              <option value="all">Semua 7 Kategori</option>
+              <option value="1">1. Platform, Perkakasan &amp; Dual-Bank</option>
+              <option value="2">2. WAN, GPON &amp; Profil ISP</option>
+              <option value="3">3. DNS &amp; Keselamatan</option>
+              <option value="4">4. Wi-Fi &amp; Rangkaian Tempatan</option>
+              <option value="5">5. Prestasi, Offload &amp; QoS</option>
+              <option value="6">6. Simple UI, Diagnostik &amp; LuCI</option>
+              <option value="7">7. Tidak Dipasang / Sisa / Menunggu</option>
+            </select>
+          </div>
+        </div>
+        <div class="controls-row">
+          <div class="filter-group" id="statusFilters" role="group" aria-label="Penapis status fungsi"></div>
+          <div class="result-meta">
+            <span id="catalogCounter">Memaparkan 0 fungsi</span>
+            <button type="button" class="filter-btn" id="resetCatalogBtn" style="display:none">Set Semula</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="catalogContainer"></div>
+
+      <!-- Jadual Profil ISP Malaysia -->
+      <div class="table-card" style="margin-top:26px">
+        <div class="table-card-head">
+          <div>
+            <h3>Jadual Penuh Profil ISP Malaysia &amp; Serantau (16 Profil)</h3>
+            <span style="font-size:13px;color:var(--secondary)">Sumber: <code>package/luci-app-alphawrt/root/usr/share/alphawrt/isp.json</code> &amp; <code>docs/ISP-MALAYSIA.md</code> (14 Malaysia + 1 Filipina + 1 Manual)</span>
+          </div>
+          <div class="filter-group no-print" id="ispFilters">
+            <button type="button" class="filter-btn active" data-isp="all">Semua (16)</button>
+            <button type="button" class="filter-btn" data-isp="PPPoE">PPPoE (11)</button>
+            <button type="button" class="filter-btn" data-isp="DHCP">DHCP (5)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ID Profil</th>
+                <th>Nama ISP / Rangkaian</th>
+                <th>Protokol</th>
+                <th>VLAN WAN</th>
+                <th>IPTV &amp; Bendera Khas</th>
+              </tr>
+            </thead>
+            <tbody id="ispTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ANALISIS MENDALAM DNS DIRECTOR -->
+    <section id="dns-director" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-num">Bahagian 03</span>
+          <h2>Analisis Mendalam DNS Director (Merlin vs IDEAS WRT — Tanpa Pi-hole)</h2>
+          <p class="section-desc">
+            Peralihan daripada jurang P0 kepada pelaksanaan <strong>DNS Director kendiri bertaraf Merlin</strong> tanpa Pi-hole —
+            dibina terus di atas <code>nftables</code>, <code>dnsproxy</code>, <code>dnsmasq</code> dan Simple UI <code>#/dns</code> dengan pematuhan ketat PPE Offload EN7523.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout ok">
+        <div class="callout-title">
+          <span class="badge badge-ok">Jurang P0 Ditutup</span>
+          Transformasi Fasa 3: Daripada Pemilih Forwarder Global kepada DNS Director Kendiri
+        </div>
+        <p>
+          <strong>Sebelum Fasa 3:</strong> <code>lib/dns.js</code> hanyalah pemilih <em>upstream forwarder</em> global bagi <code>dnsmasq</code>
+          yang menjatuhkan pratetap kepada UDP/53 tanpa enkripsi, manakala semua logik pintasan Port 53/853/DoH terperangkap di dalam pakej
+          tidak dipasang <code>package/alphawrt-pihole/</code>.
+        </p>
+        <p>
+          <strong>Selepas Fasa 3 (Terkini):</strong> IDEAS WRT kini mempunyai enjin DNS Director kendiri penuh tanpa Pi-hole
+          (<code>/etc/config/dnsdirector</code>, <code>/usr/libexec/alphawrt/dnsdirector</code>, <code>dnsdirector.fw4</code>,
+          <code>alphawrt-dnsdirector</code>, <code>96_alphawrt_dnsdirector</code>, <code>pages/dns.js</code>, <code>lib/dns.js</code>) yang lulus
+          <strong>52/52 ujian asersi fungsian</strong> dan <code>sh -n</code>. Semua pratetap kini mengkonfigurasi <code>dnsproxy</code>
+          secara terenkripsi (DoH/HTTP3/DoQ/DoT), menyokong peraturan per-MAC + Global + 3 slot Custom + Hairpin NAT + Anti-Pintas Port 853/DoH,
+          dan dilindungi daripada pintasan EN7523 PPE pada <code>priority filter - 10</code>.
+        </p>
+      </div>
+
+      <div class="table-card">
+        <div class="table-card-head">
+          <h3>Jadual Pariti Keupayaan DNS Director (9 Aspek · Pasca-Fasa 3)</h3>
+          <span class="badge badge-ok">8 / 9 Setara atau Lebih Baik · 1 Pilihan (DNSSEC)</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Keupayaan DNS Director</th>
+                <th>Asuswrt-Merlin / XWRT-Merlin</th>
+                <th>Pelaksanaan IDEAS WRT (Pasca-Fasa 3 · Tanpa Pi-hole)</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Mod Pengalihan Global</td>
+                <td><code>Router</code>, <code>No Redirection</code>, pratetap ditapis atau <code>Custom 1–3</code> melalui DNAT.</td>
+                <td><strong>Terlaksana.</strong> <code>dnsdirector.global.mode</code> menyokong <code>router</code>, <code>no_redir</code>, 10 pratetap ditapis (AdGuard, AdGuard Family, Quad9, Cloudflare, Cloudflare Malware/Family, OpenDNS/Family, CleanBrowsing Security/Family) &amp; <code>custom1–3</code> melalui <code>prerouting</code> <code>dstnat</code>.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Peraturan Per-Klien MAC</td>
+                <td>Pemetaan <code>MAC &rarr; {No Redirection, Router, Pratetap, Custom 1–3}</code> dalam jadual klien.</td>
+                <td><strong>Terlaksana.</strong> Seksyen UCI <code>config client</code> dinilai <em>first-match-wins</em> sebelum mod global dengan penyahduplikasi &amp; pengesahan ketat MAC/IPv4 (cegah suntikan shell/nft). Boleh diurus di <code>#/dns</code> (pemilih pajakan DHCP langsung) DAN modal <code>Devices</code>.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Slot DNS Tersuai 1–3</td>
+                <td>3 slot IPv4 tersuai (<code>Custom 1–3</code>) boleh diguna semula secara global atau per-MAC.</td>
+                <td><strong>Terlaksana.</strong> UCI <code>custom1</code>, <code>custom2</code>, <code>custom3</code> dengan pengesahan IPv4 dalam <code>pages/dns.js</code> &amp; skrip backend, sedia digunakan dalam Mod Global dan setiap peraturan MAC.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Pintasan Port 53 (IPv4 + IPv6, Guest &amp; Hairpin)</td>
+                <td><code>PREROUTING DNAT</code> IPv4 (+ hairpin SNAT jika sasaran dalam LAN); IPv6 dihadkan mengikut cabang.</td>
+                <td><strong>Terlaksana.</strong> <code>table inet alphawrt_dnsdir</code> meliputi <code>br-lan</code> &amp; <code>br-guest</code>: IPv4 <code>redirect :53</code> / <code>dnat</code> + <code>postrouting</code> hairpin masquerade &amp; pengawal gelung jika sasaran dalam subnet LAN/Guest; IPv6 <code>redirect :53</code> (<code>router</code>) atau REJECT pada <code>forward</code>+<code>input</code> bagi sasaran IPv4 sahaja (sifar kebocoran dual-stack). Dinyahaktifkan secara automatik dalam mod AP/bridge.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Anti-Pintas Port 853 (DoT/DoQ) &amp; DoH</td>
+                <td>DNS Director tidak menyahsulit 853; perlukan peraturan tembok api berasingan.</td>
+                <td><strong>Terlaksana (Lebih Baik).</strong> <code>strict_dot=1</code> menolak TCP/UDP 853 di <code>forward</code> &amp; <code>input</code> (mengecualikan MAC <code>no_redir</code> &amp; IP DNS tempatan). <code>block_doh=1</code> menjana <code>/tmp/dnsmasq.d/alphawrt-dnsdirector.conf</code> (+ <code>conf-dir</code> per-instans OpenWrt) menyekat Firefox canary, iCloud Private Relay &amp; 19 hos DoH, dimuat semula hanya bila berubah.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Upstream Terenkripsi (DoH / DoT / DoQ / HTTP3)</td>
+                <td>Klien DoT <strong>Stubby</strong> di WAN &rarr; DNS Privacy dengan pratetap &amp; pengesahan TLS.</td>
+                <td><strong>Terlaksana (Lebih Baik).</strong> <code>lib/dns.js</code> &amp; <code>pages/dns.js</code> kini memetakan pratetap terus kepada <code>dnsproxy.global</code> &amp; <code>dnsproxy.servers</code> (DoH/HTTP3/DoQ/DoT + Google ECS CDN + fallback + bootstrap) tanpa jatuh ke UDP/53 biasa, dengan <code>respawn 3600 5 0</code>.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Perlindungan DNS Rebind</td>
+                <td>Togol eksplisit dalam LAN &rarr; DHCP/DNS + senarai putih domain.</td>
+                <td><strong>Terlaksana.</strong> Togol <code>dhcp.@dnsmasq[0].rebind_protection</code> dan editor senarai putih <code>rebind_domain</code> (cth. <code>plex.direct</code>) kini tersedia terus dalam UI <code>#/dns</code>.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Interaksi PPE Hardware Offload</td>
+                <td>Flow Cache Broadcom membenarkan <code>PREROUTING</code> DNAT &amp; sekatan forward.</td>
+                <td><strong>Terlaksana.</strong> Rantai <code>forward</code> &amp; <code>input</code> diletakkan pada <strong><code>priority filter - 10</code></strong> — mendahului <code>table inet alphawrt_hw</code> (<code>filter - 1</code>) supaya EN7523 PPE tidak boleh memintas sekatan Port 853 atau anti-bocor IPv6.</td>
+                <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
+              </tr>
+              <tr>
+                <td>Pengesahan DNSSEC Tempatan</td>
+                <td>Kotak semak DNSSEC <code>dnsmasq</code> natif + <code>dnssec-check-unsigned</code>.</td>
+                <td><strong>Pilihan (P2).</strong> Binaan lalai mengekalkan <code>dnsmasq</code> ringan (resolver upstream seperti Google/Cloudflare/Quad9 membuat pengesahan DNSSEC di hulu). Penilaian saiz <code>dnsmasq-full</code> (~150–250 KiB) menunggu laporan saiz binaan semula CI Linux.</td>
+                <td><span class="badge badge-info">Pilihan (P2)</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="arch-box">
+        <h3>Seni Bina Terlaksana: DNS Director Kendiri (Tanpa Pi-hole · Selamat PPE EN7523)</h3>
+        <p class="arch-sub">
+          Berjalan sepenuhnya di atas <code>uci</code> + <code>fw4</code> include + <code>dnsproxy</code> — sifar SQLite, sifar pakej berat,
+          dan lulus 52/52 ujian fungsian luar talian termasuk pengesahan anti-suntikan, hairpin NAT dan mod AP/bridge.
+        </p>
+
+        <div class="flow-diagram">
+          <div class="flow-step">
+            <span class="flow-step-tag">1. Sumber Trafik</span>
+            <h4><code>br-lan</code> &amp; <code>br-guest</code></h4>
+            <p>Semua pertanyaan DNS termasuk peranti dengan <code>8.8.8.8:53</code> tegar, DoT 853, dan klien dual-stack IPv6. Dimatikan automatik jika mod AP/bridge.</p>
+          </div>
+          <div class="flow-step">
+            <span class="flow-step-tag">2. prerouting · dstnat</span>
+            <h4><code>table inet alphawrt_dnsdir</code></h4>
+            <p>Nilai peraturan per-MAC dahulu (<code>no_redir &rarr; return</code>, MAC khas &rarr; DNAT sasaran), kemudian mod Global; <code>postrouting</code> hairpin masquerade jika sasaran dalam subnet LAN/Guest.</p>
+          </div>
+          <div class="flow-step">
+            <span class="flow-step-tag">3. forward &amp; input · filter - 10</span>
+            <h4>Anti-Pintas Mendahului PPE</h4>
+            <p>Berjalan <strong>sebelum</strong> <code>alphawrt_hw</code> (<code>filter - 1</code>): REJECT TCP/UDP <code>853</code> &amp; anti-bocor IPv6 Port 53 sambil mengecualikan MAC <code>no_redir</code>.</p>
+          </div>
+          <div class="flow-step">
+            <span class="flow-step-tag">4. Resolver Berenkripsi</span>
+            <h4><code>dnsmasq</code> &rarr; <code>dnsproxy:5353</code></h4>
+            <p>Upstream terenkripsi DoH/HTTP3/DoQ/DoT (<code>respawn 3600 5 0</code>), blok NXDOMAIN DoH/Canary/Private Relay, serta Rebind Protection &amp; whitelist.</p>
+          </div>
+        </div>
+
+        <div class="arch-pillars">
+          <div class="arch-pillar">
+            <strong>Fail Backend &amp; Trigger procd</strong>
+            <code>etc/config/dnsdirector</code>, <code>usr/libexec/alphawrt/dnsdirector</code>, <code>usr/share/alphawrt/dnsdirector.fw4</code>, <code>etc/init.d/alphawrt-dnsdirector</code> (<code>START=25</code>, reload trigger <code>dnsdirector</code> &amp; <code>network</code>), <code>96_alphawrt_dnsdirector</code>.
+          </div>
+          <div class="arch-pillar">
+            <strong>Antara Muka Simple UI</strong>
+            Halaman penuh <code>pages/dns.js</code> (<code>#/dns</code>), kad status langsung <code>home.js</code> &amp; <code>network.js</code>, pemilih pantas per-peranti di <code>pages/devices.js</code>, dan ACL dikemas kini di <code>alphawrt-ui.json</code>.
+          </div>
+          <div class="arch-pillar">
+            <strong>Pembersihan Sisa Pi-hole</strong>
+            <code>pages/pihole.js</code> &amp; polling 5s <code>alphawrt-pihole</code> telah dibuang (lencongan <code>#/pihole &rarr; #/dns</code> dikekalkan di <code>app.js:261–262</code>); 0 rujukan Pi-hole dalam <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: MATRIKS PARITI -->
+    <section id="pariti" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-num">Bahagian 04</span>
+          <h2>Matriks Pariti: IDEAS WRT vs Asuswrt-Merlin / XWRT-Merlin</h2>
+          <p class="section-desc">
+            Perbandingan jujur pasca-Fasa 3 merentas 9 domain utama. Skor meningkat daripada <code>4/3/2</code> kepada
+            <strong>6 Setara / Lebih Baik, 2 Separa, 1 Jurang</strong> — sambil mengekalkan ketelusan pada perkara yang belum dilaksanakan.
+          </p>
+        </div>
+        <div class="filter-group no-print" id="parityFilters" role="group" aria-label="Penapis matriks pariti">
+          <button type="button" class="filter-btn active" data-parity="all">Semua (9)</button>
+          <button type="button" class="filter-btn" data-parity="ok">Setara / Lebih Baik (6)</button>
+          <button type="button" class="filter-btn" data-parity="partial">Separa (2)</button>
+          <button type="button" class="filter-btn" data-parity="gap">Jurang (1)</button>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:17%">Domain</th>
+                <th style="width:29%">Asuswrt-Merlin / XWRT-Merlin</th>
+                <th style="width:39%">IDEAS WRT (<code>1.0.0-public-rc1</code> · Pasca-Fasa 3)</th>
+                <th style="width:15%">Status Pariti</th>
+              </tr>
+            </thead>
+            <tbody id="parityTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: PENILAIAN KESTABILAN 24/7 -->
+    <section id="kestabilan" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-num">Bahagian 05</span>
+          <h2>Penilaian Kestabilan 24/7 (Penanda Aras Merlin · Pasca-Fasa 3)</h2>
+          <p class="section-desc">
+            Menunjukkan 6 isu kestabilan &amp; ketepatan yang telah ditutup di peringkat kod dalam Fasa 3 (didokumenkan dalam <code>docs/STABILITY-AUDIT.md</code> §3)
+            berserta 4 syarat perkakasan/pilihan yang masih perlu disahkan sebelum diisytihar <strong>HIL verified</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <h3><span class="badge badge-ok">Kekuatan</span> Tempat IDEAS WRT Setara / Mengatasi Merlin (EN7523)</h3>
+          <ul class="clean-list">
+            <li><strong>Disiplin Datapath &amp; Penimbal QDMA:</strong> Gelang RX QDMA dibesarkan (<code>kernel-patches/0002</code>: Ring 0 <code>512&rarr;1024</code>, Ring 4 <code>16&rarr;128</code>), pengemudian IRQ/RPS dwi-teras, PPE Offload IPv4/IPv6 + L2B + Wi-Fi WED (~950/800 Mbps), dan suis atomik SQM/offload dalam <code>lib/sqm.js</code>.</li>
+            <li><strong>Penyeliaan Daemon, Memori &amp; Flash:</strong> <code>vm.min_free_kbytes=30000</code>, <code>nf_conntrack_max=65536</code>, <code>panic_on_oops=1</code> + <code>panic=5</code>, syslog RAM 512 KiB, <strong>infinite respawn <code>3600 5 0</code></strong> merentas <code>dnsmasq</code>, <code>dnsproxy</code>, <code>alphawrt-linemon</code> &amp; <code>alphawrt-chanheal</code>, serta sync flash 12 jam (sifar <code>sync</code> rutin).</li>
+            <li><strong>Daya Tahan GPON &amp; ISP Malaysia (Mengatasi Merlin):</strong> Watchdog GPON kernel (<code>120s&rarr;960s</code>), pembaikan stall O3/O4/O5, pemulihan PADO ZTE/Unifi, penolakan awalan IPv6 basi RFC 8978 (<code>33-alphawrt-stale6</code>), penutupan bersih PPPoE LCP/PADT, dan <code>ddns-scripts</code> terbina.</li>
+            <li><strong>Keselamatan Naik Taraf &amp; Konfigurasi (Mengatasi Merlin):</strong> Isolasi <strong>Dual-Bank A/B</strong>, pengesahan ketat <code>gn630v_check_image()</code>, auto-rollback UCI 30–90 saat, dan OTA bertandatangan Ed25519 <code>usign</code>.</li>
+          </ul>
+        </div>
+
+        <div class="panel">
+          <h3><span class="badge badge-info">Penanda Aras</span> 4 Tiang Kestabilan 24/7 Asuswrt-Merlin</h3>
+          <ul class="clean-list">
+            <li><strong>Laluan Data Sejajar Perkakasan:</strong> Mengekalkan laluan pantas perkakasan yang deterministik apabila SQM/offload ditogol.</li>
+            <li><strong>Penyeliaan Pemulihan Kendiri:</strong> Daemon servis sentiasa dihidupkan semula tanpa had bersama <strong>Hardware Watchdog Timer (WDT)</strong> untuk kebuntuan kernel keras.</li>
+            <li><strong>Kehausan Flash Minimum &amp; RAM Terkawal:</strong> Syslog dan sejarah trafik dalam RAM, penulisan flash amat jarang, tiada pangkalan data SQLite berat.</li>
+            <li><strong>Ujian Rendaman Perkakasan Sebenar:</strong> Pengesahan jangka panjang pada unit &amp; talian ISP sebenar sebelum pengisytiharan stabil.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="font-size:17px;font-weight:700;margin:20px 0 8px">Isu Kestabilan &amp; Ketepatan yang Telah Ditutup dalam Fasa 3 (Kod &amp; Ujian Luar Talian)</h3>
+      <div class="issue-grid">
+        <div class="issue-card sev-ok">
+          <div class="issue-head">
+            <span class="issue-title">1. Konflik Hidup SQM + PPE / Software Offload</span>
+            <span class="badge badge-ok">Selesai · P0</span>
+          </div>
+          <p class="issue-desc">
+            <code>lib/sqm.js</code> kini menogol <code>firewall.@defaults[0].flow_offloading</code> (<code>0</code> bila SQM aktif, <code>1</code> bila mati; <code>flow_offloading_hw=0</code>)
+            dalam panggilan atomik <code>save(ops)</code> yang sama supaya <code>fw4</code> memuat semula serta-merta tanpa reboot.
+          </p>
+        </div>
+
+        <div class="issue-card sev-ok">
+          <div class="issue-head">
+            <span class="issue-title">2. Kematian Senyap DNS &amp; Daemon (Infinite Respawn)</span>
+            <span class="badge badge-ok">Selesai · P0</span>
+          </div>
+          <p class="issue-desc">
+            <code>alphawrt-linemon</code>, <code>alphawrt-chanheal</code>, dan <code>dnsproxy.init</code> (melalui tampalan <code>sed</code> idempoten dalam <code>build.sh</code>)
+            kini menggunakan <code>procd_set_param respawn 3600 5 0</code> — selaras dengan <code>dnsmasq</code>.
+          </p>
+        </div>
+
+        <div class="issue-card sev-ok">
+          <div class="issue-head">
+            <span class="issue-title">3. Kehausan Flash SPI-NAND Setiap 30 Minit</span>
+            <span class="badge badge-ok">Selesai · P1</span>
+          </div>
+          <p class="issue-desc">
+            <code>alphawrt-linemon</code> menggantikan <code>touch &amp;&amp; sync</code> 30 minit dengan semakan epoch 2025: simpan sekali pada penyegerakan NTP pertama,
+            kemudian setiap <strong>12 jam</strong> sahaja (atau sejam sekali jika NTP belum segerak); sifar <code>sync</code> pada gelung biasa.
+          </p>
+        </div>
+
+        <div class="issue-card sev-ok">
+          <div class="issue-head">
+            <span class="issue-title">4. Pepijat Hujung Minggu Penjadual Wi-Fi Overnight</span>
+            <span class="badge badge-ok">Selesai · P1</span>
+          </div>
+          <p class="issue-desc">
+            <code>wifi-sched shift-days</code> + <code>ideas.tools</code> kini menganjak hari cron <code>on</code> sebanyak <code>(d + 1) % 7</code> apabila <code>off_time &gt; on_time</code>
+            (cth. <code>1,2,3,4,5</code> &rarr; <code>2,3,4,5,6</code>); lulus kesemua 9 kes ujian unit.
+          </p>
+        </div>
+
+        <div class="issue-card sev-ok">
+          <div class="issue-head">
+            <span class="issue-title">5. Kebergantungan Wake-on-LAN &amp; DDNS Dinamik</span>
+            <span class="badge badge-ok">Selesai · P1</span>
+          </div>
+          <p class="issue-desc">
+            <code>CONFIG_PACKAGE_etherwake=y</code> (binari C tanpa kebergantungan) dan <code>CONFIG_PACKAGE_ddns-scripts=y</code> (skrip cangkerang tulen)
+            kini ditambah ke <code>config/gn630v.config</code> &amp; <code>build.sh</code>.
+          </p>
+        </div>
+
+        <div class="issue-card sev-ok">
+          <div class="issue-head">
+            <span class="issue-title">6. Kebersihan Kunci WireGuard &amp; Sisa Pi-hole</span>
+            <span class="badge badge-ok">Selesai · P1</span>
+          </div>
+          <p class="issue-desc">
+            <code>pages/vpn.js</code> tidak lagi menyimpan <code>client_key</code> dalam UCI dan dinamakan jujur <em>WireGuard VPN Server</em>;
+            semua rujukan Pi-hole dalam UI, <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code> telah dibersihkan.
+          </p>
+        </div>
+      </div>
+
+      <h3 style="font-size:17px;font-weight:700;margin:22px 0 8px">Item Kestabilan &amp; Pengesahan Berbaki (Belum Dijalankan / Pilihan)</h3>
+      <div class="issue-grid">
+        <div class="issue-card">
+          <div class="issue-head">
+            <span class="issue-title">1. Binaan Semula CI Linux &amp; Ujian HIL A1–A14</span>
+            <span class="badge badge-err">Menunggu · P0</span>
+          </div>
+          <p class="issue-desc">
+            Komit Fasa 3 telah lulus 167 ujian sintaks/unit tempatan &amp; <code>check-public.py</code>, tetapi belum dikompil semula pada pelari CI Linux
+            (untuk mengesahkan bajet flash baharu) dan <strong>belum menjalani HIL A1–A14 pada GN630V sebenar</strong> (20&times; cold boot, rendaman 24j+, putus kuasa sysupgrade, SQM Waveform A+, ketepatan kaunter PPE <code>/proc/net/dev</code>).
+          </p>
+        </div>
+
+        <div class="issue-card">
+          <div class="issue-head">
+            <span class="issue-title">2. Hardware Watchdog (<code>/dev/watchdog</code>) Belum Disahkan</span>
+            <span class="badge badge-err">Menunggu · P0</span>
+          </div>
+          <p class="issue-desc">
+            <code>panic_on_oops=1</code> tidak meliputi <em>spinlock deadlock</em> keras atau NPU terhenti; perlu pengesahan masa jalan pada perkakasan sebenar
+            bahawa <code>procd</code> menyelia WDT perkakasan EN7523 (<code>/dev/watchdog</code>) semasa HIL.
+          </p>
+        </div>
+
+        <div class="issue-card sev-low">
+          <div class="issue-head">
+            <span class="issue-title">3. Tiada Watchdog WAN L3 (Ethernet WAN / PPPoE Pegun)</span>
+            <span class="badge badge-info">Pilihan · P2</span>
+          </div>
+          <p class="issue-desc">
+            <code>alphawrt-linemon</code> kekal memulihkan kegagalan PADO GPON (maks 3&times;/boot); mod WAN Ethernet atau sesi PPPoE L3 pegun belum mempunyai watchdog ping gerbang pilihan.
+          </p>
+        </div>
+
+        <div class="issue-card sev-low">
+          <div class="issue-head">
+            <span class="issue-title">4. Audit <code>CONFIG_KERNEL_DYNAMIC_DEBUG=y</code></span>
+            <span class="badge badge-info">Pilihan · P2</span>
+          </div>
+          <p class="issue-desc">
+            <code>config/gn630v.config:32</code> masih mengaktifkan <code>CONFIG_KERNEL_DYNAMIC_DEBUG=y</code>; perlu semakan sama ada ia diperlukan oleh <code>kernel-patches/0018</code> untuk menjimatkan saiz kernel.
+          </p>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <h3><span class="badge badge-warn">Menunggu HIL</span> Matriks Penerimaan Perkakasan GN630V (<code>docs/ACCEPTANCE.md</code> · A1–A14)</h3>
+        <p style="font-size:13.8px;color:var(--secondary)">
+          Kesemua 14 baris ujian perkakasan di bawah kekal <strong>Belum Dijalankan</strong> dan mesti lulus pada unit GN630V AX3000 sebenar daripada imej binaan CI Fasa 3 sebelum keluaran boleh diisytihar <strong>HIL verified</strong>:
+        </p>
+        <div class="hil-grid">
+          <div class="hil-chip"><strong>A1</strong><span>Cold boot &times;20</span></div>
+          <div class="hil-chip"><strong>A2</strong><span>4 port LAN 1 Gbps (&ge;900M)</span></div>
+          <div class="hil-chip"><strong>A3</strong><span>Wi-Fi 2.4 GHz WPA2/WPA3</span></div>
+          <div class="hil-chip"><strong>A4</strong><span>Wi-Fi 5 GHz 160 MHz</span></div>
+          <div class="hil-chip"><strong>A5</strong><span>Sysupgrade ke hadapan</span></div>
+          <div class="hil-chip"><strong>A6</strong><span>Sysupgrade turun &amp; naik</span></div>
+          <div class="hil-chip"><strong>A7</strong><span>Reset kilang (perisian)</span></div>
+          <div class="hil-chip"><strong>A8</strong><span>Reset kilang (butang &ge;5s)</span></div>
+          <div class="hil-chip"><strong>A9</strong><span>Putus kuasa sysupgrade</span></div>
+          <div class="hil-chip"><strong>A10</strong><span>Rendaman 24 jam (soak)</span></div>
+          <div class="hil-chip"><strong>A11</strong><span>Kembali ke bank stok</span></div>
+          <div class="hil-chip"><strong>A12</strong><span>Pautan PON O5 sejuk</span></div>
+          <div class="hil-chip"><strong>A13</strong><span>Internet gentian Combo/Bridge</span></div>
+          <div class="hil-chip"><strong>A14</strong><span>Pemasangan baru dari UI stok</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: PELAN TINDAKAN KEUTAMAAN (P0 / P1 / P2) -->
+    <section id="pelan" class="section">
+      <div class="section-head">
+        <div>
+          <span class="section-num">Bahagian 06</span>
+          <h2>Pelan Tindakan Keutamaan (P0 / P1 / P2 — Status Terkini)</h2>
+          <p class="section-desc">
+            <strong>9 daripada 13</strong> tindakan telah selesai di peringkat kod &amp; ujian luar talian (3/4 P0, 5/5 P1, 1/4 P2).
+            Baki <strong>4 item</strong> kekal ditanda jujur sebagai <em>Menunggu</em> (binaan CI Linux + HIL perkakasan) atau <em>Pilihan</em>.
+          </p>
+        </div>
+      </div>
+
+      <div class="controls no-print" aria-label="Penapis pelan tindakan">
+        <div class="controls-row">
+          <div class="filter-group" id="planFilters" role="group" aria-label="Penapis fasa pelan tindakan">
+            <button type="button" class="filter-btn active" data-phase="all">Semua Fasa (13)</button>
+            <button type="button" class="filter-btn" data-phase="P0">P0 · Wajib (4)</button>
+            <button type="button" class="filter-btn" data-phase="P1">P1 · Pariti &amp; Baiki (5)</button>
+            <button type="button" class="filter-btn" data-phase="P2">P2 · Penambahbaikan (4)</button>
+          </div>
+          <div class="filter-group" id="planStatusFilters" role="group" aria-label="Penapis status pelan tindakan">
+            <button type="button" class="filter-btn active" data-pstatus="all">Semua Status (13)</button>
+            <button type="button" class="filter-btn" data-pstatus="done">Selesai Kod &amp; Ujian (9)</button>
+            <button type="button" class="filter-btn" data-pstatus="pending">Menunggu / Pilihan (4)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-grid" id="planContainer"></div>
+    </section>
+
+    <footer class="footer">
+      <span><strong>IDEAS WRT 1.0.0-public-rc1 (Pasca-Fasa 3)</strong> &middot; Skyworth GN630V AX3000 (Putih / EN7523) &middot; Laporan Audit Kendiri (100% Luar Talian)</span>
+      <span>Sumber fakta: Audit kod <code>ideas-wrt-public</code>, <code>docs/STABILITY-AUDIT.md</code>, <code>docs/ACCEPTANCE.md</code>, &amp; ujian pengesahan Fasa 3</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ================= THEME TOGGLE ================= */
+      const root = document.documentElement;
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeLabel = document.getElementById("themeLabel");
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        if (theme === "dark") {
+          themeIcon.innerHTML = "&#9728;";
+          themeLabel.textContent = "Cerah";
+        } else {
+          themeIcon.innerHTML = "&#9790;";
+          themeLabel.textContent = "Gelap";
+        }
+        try {
+          localStorage.setItem("ideaswrt-report-theme", theme);
+        } catch (e) { /* ignore storage errors under file:// */ }
+      }
+
+      let initTheme = "light";
+      try {
+        const saved = localStorage.getItem("ideaswrt-report-theme");
+        if (saved === "dark" || saved === "light") {
+          initTheme = saved;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          initTheme = "dark";
+        }
+      } catch (e) { /* fallback light */ }
+      applyTheme(initTheme);
+
+      themeToggle.addEventListener("click", function () {
+        const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+
+      document.getElementById("printBtn").addEventListener("click", function () {
+        window.print();
+      });
+
+      /* ================= DATA: CATALOG (7 CATEGORIES, POST-PHASE-3) ================= */
+      const CATEGORIES = {
+        "1": "1. Platform, Perkakasan & Keselamatan Dual-Bank",
+        "2": "2. WAN, Gentian GPON & Profil ISP Malaysia",
+        "3": "3. DNS & Keselamatan",
+        "4": "4. Wi-Fi & Rangkaian Tempatan (LAN)",
+        "5": "5. Prestasi, Offload & QoS / SQM",
+        "6": "6. Simple UI (Asas & Lanjutan), Diagnostik & LuCI",
+        "7": "7. Item Tidak Dipasang / Sisa / Menunggu Pengesahan"
+      };
+
+      const STATUS_META = {
+        "Aktif": { cls: "badge-ok", cardCls: "status-aktif" },
+        "Pilihan / Tidak Dipasang": { cls: "badge-info", cardCls: "status-pilihan" },
+        "Sisa UI / Perlu Kemas Kini": { cls: "badge-warn", cardCls: "status-sisa" },
+        "Isu Ditemui": { cls: "badge-err", cardCls: "status-isu" }
+      };
+
+      const CATALOG_ITEMS = [
+        /* Cat 1 */
+        {
+          cat: "1",
+          name: "Sasaran Perkakasan & Saluran Binaan GN630V",
+          status: "Aktif",
+          desc: "Sasaran airoha/en7523 (Skyworth GN630V AX3000 Putih: 2x Cortex-A53 AArch32, 512 MB DDR, 256 MiB FORESEE SPI-NAND, MT7530 4x GbE, MT7916 Wi-Fi 6, EN7571 xPON). OpenWrt 40dae2d993 (+22 tampalan), kernel airoha_all fcecadf417 (+23 tampalan), OpenNPU dibina dari sumber, tanpa binaan TF-A. Output: factory, sysupgrade, initramfs dengan semakan bajet (Kernel <= 6 MiB, Rootfs <= 14 MiB). Kini menyertakan etherwake & ddns-scripts.",
+          paths: ["config/gn630v.config", "build.sh", "config/feeds.conf", "patches/0001", "patches/0002", "patches/0011", "tools/budget.py", "tools/verify-public.py"]
+        },
+        {
+          cat: "1",
+          name: "Isolasi Dual-Bank Flash & Penukar Bootbank A/B",
+          status: "Aktif",
+          desc: "Susun atur per-bank: 6 MiB HDR2+FIT + 16 MiB SquashFS + 10 MiB UBI rootfs_data. Tidak pernah menindih bank stok, bootloader, U-Boot env atau kalibrasi reservearea. Menyediakan CLI alphawrt-bootbank, rpcd alphawrt.banks/set_bank, pengesahan ketat gn630v_check_image() (HDR2, EN7523,GN630, saiz, FIT FDT, SquashFS magic), dan pembalut flash selamat tanpa --force.",
+          paths: ["patches/0001", "patches/0002", "patches/0021", "package/luci-app-alphawrt/root/usr/libexec/rpcd/alphawrt", "package/alphawrt-ui/root/usr/libexec/alphawrt-ui/flash"]
+        },
+        {
+          cat: "1",
+          name: "LED, Butang GPIO & Penjenamaan IDEAS Kuching",
+          status: "Aktif",
+          desc: "Sokongan kmod-leds-gpio dan kmod-gpio-button-hotplug; kawalan LED LAN/USB/Phone (patches/0005, 0016), LED Wi-Fi & Kuasa (patches/0007), serta LED PON/LOS/Internet secara langsung oleh alphawrt-linemon. Nama hos lalai IDEASWRT bersama sepanduk SSH IDEAS Kuching.",
+          paths: ["config/gn630v.config", "patches/0005", "patches/0007", "patches/0016", "package/luci-app-alphawrt/root/etc/uci-defaults/90_alphawrt_brand", "usr/sbin/alphawrt-linemon"]
+        },
+        {
+          cat: "1",
+          name: "Pengukuhan RAM, Sysctl, Infinite Respawn & Pengurangan Kehausan Flash",
+          status: "Aktif",
+          updated: true,
+          desc: "Dinaik taraf dalam Fasa 3: vm.min_free_kbytes=30000, nf_conntrack_max=65536, tamat masa pantas TCP/UDP (30s/120s), tcp_mtu_probing=1, panic_on_oops=1 + panic=5, syslog RAM 512 KiB, log dnsproxy /dev/null, cronloglevel=9. Infinite respawn (3600 5 0) kini aktif pada dnsmasq, dnsproxy (build.sh), alphawrt-linemon & alphawrt-chanheal; sync flash linemon dikurangkan ke setiap 12 jam selepas NTP segerak (sejam jika belum segerak) dengan sifar sync pada gelung biasa.",
+          paths: ["patches/0003", "patches/0014", "patches/0022", "build.sh", "30-alphawrt.conf", "etc/init.d/alphawrt-linemon", "etc/init.d/alphawrt-chanheal", "usr/sbin/alphawrt-linemon"]
+        },
+
+        /* Cat 2 */
+        {
+          cat: "2",
+          name: "Timbunan GPON / xPON Terbuka & Pemulihan Kendiri",
+          status: "Aktif",
+          desc: "Timbunan PLOAM/OMCI terbuka net/xpon dengan pembaikan ranging, BIP tak menyekat, ME 171 Extended VLAN, CTC ME, penghapusan stall O3/O4/O5, dan watchdog PON MAC/PHY (120s->960s, kernel-patches/0021). alphawrt-linemon memulihkan PADO ZTE/Unifi (sehingga 3x/boot), memantau stall BQL pon0, penggera ANI-G BER, kuasa optik, sejarah GPON 24j (1,440 sampel), ekstrak romfile stok & emulasi ONT (huawei-hg8145x6, skyworth-gn630v-tm).",
+          paths: ["config/gn630v.config", "patches/0019", "kernel-patches/0005–0022", "package/luci-app-alphawrt/root/usr/sbin/alphawrt-linemon", "ucode/alphawrt.fibre", "usr/share/alphawrt/ont.json"]
+        },
+        {
+          cat: "2",
+          name: "Protokol WAN, VLAN, IPTV, IPv6, DDNS & Penutupan Bersih PPPoE",
+          status: "Aktif",
+          updated: true,
+          desc: "Menyokong DHCP, PPPoE (IPv6CP + wan6 DHCPv6-PD), Static IPv4, VLAN 802.1Q (1–4094), jambatan Unifi IPTV (br-iptv LAN 4 + VLAN 600), dan kini membundel ddns-scripts (skrip cangkerang ringan tanpa kebergantungan berat) untuk IP dinamik. Menutup PPPoE secara bersih (LCP Terminate + PADT <=5s) sebelum sysupgrade, menolak awalan IPv6 basi RFC 8978 (33-alphawrt-stale6), serta menyegerak filter_aaaa=1.",
+          paths: ["config/gn630v.config", "build.sh", "lib/interfaces.js", "pages/network.js", "lib/upgrade/alphawrt-pppoe.sh", "33-alphawrt-stale6", "30-alphawrt-bridge", "32-alphawrt-halfbridge"]
+        },
+        {
+          cat: "2",
+          name: "Profil ISP Malaysia & Serantau (16 Profil)",
+          status: "Aktif",
+          desc: "Merangkumi 14 profil ISP Malaysia (Unifi TM, Maxis TM/11, CelcomDigi TM/Allo/SACOFA/CTSB, Astro, TIME Ethernet/VLAN 499, ViewQwest, Allo Ethernet/GPON 990/992, U Mobile) + 1 Filipina (Converge) + 1 Manual. Lihat jadual penuh di bawah.",
+          paths: ["package/luci-app-alphawrt/root/usr/share/alphawrt/isp.json", "docs/ISP-MALAYSIA.md"]
+        },
+
+        /* Cat 3 */
+        {
+          cat: "3",
+          name: "DNS Director Kendiri Pariti Merlin (Tanpa Pi-hole)",
+          status: "Aktif",
+          updated: true,
+          desc: "Baharu dalam Fasa 3 (52/52 asersi fungsian lulus): Enjin table inet alphawrt_dnsdir menyokong Mod Global (router, no_redir, 10 pratetap ditapis, custom1–3), peraturan per-MAC first-match-wins (juga boleh dipilih terus di modal Devices), pintasan Port 53 br-lan & br-guest + hairpin NAT, sekatan Anti-Pintas Port 853 TCP/UDP & anti-bocor IPv6 Port 53 di priority filter - 10 (mendahului PPE), serta blok NXDOMAIN Firefox canary, iCloud Private Relay & 19 hos DoH. Automatik dinyahaktif dalam mod AP/bridge.",
+          paths: ["package/luci-app-alphawrt/root/etc/config/dnsdirector", "usr/libexec/alphawrt/dnsdirector", "usr/share/alphawrt/dnsdirector.fw4", "etc/init.d/alphawrt-dnsdirector", "etc/uci-defaults/96_alphawrt_dnsdirector", "pages/dns.js", "lib/dns.js", "pages/devices.js"]
+        },
+        {
+          cat: "3",
+          name: "DNS Terenkripsi (dnsproxy DoH/DoT/HTTP3) & Rebind Protection UI",
+          status: "Aktif",
+          updated: true,
+          desc: "Dinaik taraf dalam Fasa 3: Semua pratetap dalam lib/dns.js & pages/dns.js (Google ECS, Cloudflare, Cloudflare Malware/Family, Quad9, AdGuard, AdGuard Family, Custom DoH/DoT, ISP Automatic) kini mengkonfigurasi dnsproxy.global & dnsproxy.servers secara terenkripsi (bukan UDP/53 biasa) dengan infinite respawn 3600 5 0 (build.sh). Turut mendedahkan togol rebind_protection dan senarai putih rebind_domain di Simple UI.",
+          paths: ["patches/0014", "patches/0017", "build.sh", "package/alphawrt-ui/root/www/alphawrt/lib/dns.js", "pages/dns.js"]
+        },
+        {
+          cat: "3",
+          name: "Perlindungan Banjir Port-Forward SYNPROXY",
+          status: "Aktif",
+          desc: "Skrip include fw4 automatik (synproxy.fw4) melindungi port forward TCP IPv4 WAN->LAN menggunakan nftables synproxy syncookies. Mod: auto (lalai, aktif >10 SYN/s burst 50 selama 600s), always, off. Mengira MSS secara automatik (1452 bagi PPPoE), mengurus nf_conntrack_tcp_loose=0, dan memaparkan statistik langsung melalui rpcd alphawrt-synproxy.",
+          paths: ["config/gn630v.config", "patches/0018", "package/alphawrt-synproxy/", "pages/network.js"]
+        },
+        {
+          cat: "3",
+          name: "Pelayan VPN WireGuard (WireGuard VPN Server) & Kebersihan Kunci",
+          status: "Aktif",
+          updated: true,
+          desc: "Dinaik taraf dalam Fasa 3: Dinamakan jujur sebagai 'WireGuard VPN Server' (EN/BM), persediaan 1-klik wg0 (10.8.0.1/24, UDP 51820), zon vpn, profil Full/Split + QR SVG + .conf, MTU automatik 1412, dan kini digandingkan dengan ddns-scripts. Kunci peribadi klien (client_key) tidak lagi disimpan dalam UCI — hanya dipaparkan sekali semasa penjanaan QR/.conf. (Nota: belum mempunyai klien VPN keluar/PBR.)",
+          paths: ["config/gn630v.config", "package/luci-app-alphawrt/root/etc/hotplug.d/iface/31-alphawrt-wg-mtu", "pages/vpn.js"]
+        },
+        {
+          cat: "3",
+          name: "Kemas Kini OTA Awam Bertandatangan Ed25519 (ideas.ota)",
+          status: "Aktif",
+          desc: "Kod terbina dalam imej lalai (dorman sehingga PUBLIC_KEY_PATH dan PUBLIC_FEED dibekalkan semasa build.sh). Mengesahkan tandatangan usign Ed25519, board=skyworth,gn630v, edition=public, susunan semver -public (sekat turun taraf), SHA-256, dan sysupgrade -T sebelum flash.",
+          paths: ["config/gn630v.config", "build.sh", "package/alphawrt-ui/root/usr/libexec/rpcd/ideas.ota", "lib/ota.js", "pages/system.js"]
+        },
+        {
+          cat: "3",
+          name: "Sekatan Internet Per-Peranti (Penapis MAC)",
+          status: "Aktif",
+          desc: "Sekat/jeda akses Internet satu klik bagi setiap peranti menerusi include fw4 table inet alphawrt_block pada keutamaan priority filter - 10 (mendahului PPE flowtable supaya aliran yang sudah di-offload turut dimatikan semasa muat semula).",
+          paths: ["package/alphawrt-ui/root/etc/uci-defaults/92_alphawrt_block", "usr/libexec/alphawrt-ui/block", "pages/devices.js"]
+        },
+        {
+          cat: "3",
+          name: "Pembersihan Kredensial, Privasi & Kebersihan Edisi Awam",
+          status: "Aktif",
+          desc: "Memadam username=/password= vendor daripada /proc/cmdline, dmesg, init env dan DT bootargs; menapis nombor siri ONU jiran dalam log GPON kernel serta menutupi siri/PLOAM/MAC dalam laporan OMCI MIB; mewajibkan kata laluan admin pada boot pertama; build.sh membatalkan binaan jika school-config dikesan; sifar cangkuk TR-069/HQ.",
+          paths: ["kernel-patches/0001", "kernel-patches/0022", "build.sh", "app.js", "lib/rpc.js", "ucode/alphawrt.fibre"]
+        },
+
+        /* Cat 4 */
+        {
+          cat: "4",
+          name: "Pemacu MT7916 Wi-Fi 6, Regdomain & Lalai Selamat",
+          status: "Aktif",
+          desc: "DBDC 2.4 GHz (HE20/40) + 5 GHz (HE20/40/80/160), pemisahan MAC per-jalur, ekstrak kod negara ISO-2 daripada romfile stok, pembaikan wdev_set_up null-rtnl. Menyokong WPA2, WPA2+WPA3 (sae-mixed), WPA3; 802.11k + 802.11v aktif secara lalai; saluran auto 2.4 GHz dihadkan kepada 1/6/11; kesedaran DFS & modal QR.",
+          paths: ["patches/0001", "patches/0020", "patches/0023", "13-alphawrt-wifi", "14-alphawrt-2g-channels", "96_alphawrt_2g_channels", "rpcd/alphawrt.wifi", "pages/wifi.js"]
+        },
+        {
+          cat: "4",
+          name: "Smart Connect & Sehingga 4 SSID Tambahan",
+          status: "Aktif",
+          desc: "Togol SSID/kata laluan seragam merentas 2.4 GHz + 5 GHz dengan cadangan akhiran -2.4G/-5G apabila dipisahkan. Menyokong sehingga 4 SSID LAN tambahan (extra1..4_{2g,5g}) dengan kata laluan, keselamatan, pilihan jalur dan kod QR berasingan.",
+          paths: ["lib/smart-connect.js", "pages/wifi.js", "pages/guide.js", "pages/setup.js", "rpcd/alphawrt.wifi"]
+        },
+        {
+          cat: "4",
+          name: "Guest Wi-Fi Terasing (br-guest)",
+          status: "Aktif",
+          desc: "Jambatan khusus br-guest (192.168.3.1/24), kolam DHCP (pajakan 2 jam), zon tembok api guest (WAN sahaja, input/forward=REJECT, hanya membenarkan DHCP UDP 67 & DNS 53), pengasingan klien isolate=1 pada 2.4/5 GHz, WPA2/WPA3 dan kod QR. Kini turut diliputi pintasan Port 53/853 DNS Director.",
+          paths: ["rpcd/alphawrt.wifi:guest_setup", "93_alphawrt_guest_dhcp", "pages/wifi.js", "usr/libexec/alphawrt/dnsdirector"]
+        },
+        {
+          cat: "4",
+          name: "Band Steering (usteer) Mod Tempatan",
+          status: "Aktif",
+          desc: "Dikonfigurasi dengan local_mode=1 (satu penghala, tanpa trafik bualan AP-ke-AP di LAN); togol UI melaraskan band_steering_interval (30000 ms / 0).",
+          paths: ["config/gn630v.config", "91_alphawrt_usteer", "rpcd/alphawrt.wifi", "pages/wifi.js"]
+        },
+        {
+          cat: "4",
+          name: "Pemantau Saluran Pemulihan Kendiri (alphawrt-chanheal)",
+          status: "Aktif",
+          updated: true,
+          desc: "Berjalan pada radio channel=auto setiap 5 minit dengan infinite respawn 3600 5 0: jika gangguan jiran >=50% selama 15 minit (3 amaran), trafik <2 MB (melahu), dan pegangan >=1 jam, mengimbas calon bukan DFS (2g: 1/6/11; 5g: 36/44/149/157) lalu melaksanakan pertukaran CSA lancar (bcn_count=10).",
+          paths: ["init.d/alphawrt-chanheal", "usr/sbin/alphawrt-chanheal", "rpcd/alphawrt.wifi", "pages/wifi.js"]
+        },
+        {
+          cat: "4",
+          name: "Tinjauan Tapak Wi-Fi (Site Survey)",
+          status: "Aktif",
+          desc: "Imbasan langsung iwinfo.scan bagi setiap radio dengan lencana kesesakan per-saluran (Ch X: N AP) serta jadual SSID, saluran, kekuatan isyarat, keselamatan dan BSSID.",
+          paths: ["pages/wifi.js", "rpcd/ideas.tools"]
+        },
+        {
+          cat: "4",
+          name: "Penjadual Tidur Wi-Fi (wifi-sched · Pembaikan Overnight)",
+          status: "Aktif",
+          updated: true,
+          desc: "Dibaiki dalam Fasa 3: Pembantu shift-days dalam wifi-sched & ideas.tools kini menganjak hari baris cron 'on' sebanyak (d + 1) % 7 apabila off_time > on_time (cth. hari bekerja 1,2,3,4,5 tidur 23:00–06:00 kini menyala Sabtu 06:00). Lulus 9 kes ujian unit berparameter dalam tests/test_syntax.py.",
+          paths: ["usr/libexec/alphawrt-ui/wifi-sched", "rpcd/ideas.tools", "pages/wifi.js", "tests/test_syntax.py"]
+        },
+        {
+          cat: "4",
+          name: "Mod Operasi (Router/Combo/Bridge/Half-Bridge/AP) & LAN",
+          status: "Aktif",
+          desc: "Menyokong 5 mod operasi termasuk Bridge (br-wan + 192.168.100.1 + pilihan NAT Wi-Fi GRO-off/MSS 1452), Half-bridge (PPPoE passthrough + proxy ARP + DHCPv6-PD) dan Access Point. Editor subnet /24 automatik memindahkan pajakan statik & port forward, nama DNS tempatan (*.lan), serta togol IPv6 LAN RA/DHCPv6.",
+          paths: ["pages/setup.js", "pages/network.js", "pages/devices.js", "lib/interfaces.js", "30-alphawrt-bridge", "32-alphawrt-halfbridge"]
+        },
+
+        /* Cat 5 */
+        {
+          cat: "5",
+          name: "EN7523 PPE Hardware Offload, Bridger & Wi-Fi WED/OpenNPU",
+          status: "Aktif",
+          desc: "alphawrt-offload (START=18) menetapkan en7523_offload=31 (IPv4/IPv6 TCP+UDP terhala + aliran jambatan L2B) sebelum bridger (START=19, cuba semula setiap 10s). Jadual khusus table inet alphawrt_hw (ft_hw pada lan1..4, pon0, phy0-ap0, phy1-ap0) memacu ~950 muat turun / 800 muat naik Mbps melalui PPE + WED + OpenNPU.",
+          paths: ["config/gn630v.config", "patches/0004–0013", "patches/0022", "kernel-patches/0004", "kernel-patches/0007", "kernel-patches/0015", "etc/init.d/alphawrt-offload"]
+        },
+        {
+          cat: "5",
+          name: "Gelang RX QDMA, Coalescing & Pengemudian IRQ/RPS Dwi-Teras",
+          status: "Aktif",
+          desc: "Gelang RX QDMA dibesarkan (Ring 0 512->1024, Ring 4 16->128 — menghapuskan keciciran hiliran 6–9% & stall PPPoE LCP), tombol sysfs interrupt coalescing, serta pemisahan teras CPU (WAN pon0 IRQ CPU1 / RPS CPU0; LAN eth0 IRQ CPU0 / RPS CPU1).",
+          paths: ["kernel-patches/0002", "kernel-patches/0003", "patches/0004", "patches/0015"]
+        },
+        {
+          cat: "5",
+          name: "SQM / CAKE Anti-Bufferbloat & Suis Atomik PPE/Flow-Offload",
+          status: "Aktif",
+          updated: true,
+          desc: "Dibaiki dalam Fasa 3: Kad SQM Simple UI dengan pratetap ISP Malaysia ~90% (Unifi 100/300/500M, TIME 200M, Maxis 300M, overhead 44B/18B/0B) kini mengemaskini firewall.@defaults[0].flow_offloading (0 bila SQM aktif, 1 bila mati; flow_offloading_hw=0) secara atomik dalam save(ops), memuat semula fw4 serta-merta tanpa reboot supaya CAKE membentuk 100% trafik.",
+          paths: ["config/gn630v.config", "patches/0022", "package/alphawrt-ui/root/www/alphawrt/lib/sqm.js", "pages/network.js"]
+        },
+
+        /* Cat 6 */
+        {
+          cat: "6",
+          name: "Seni Bina Simple UI (Mod Asas & Lanjutan · 130,193 B Gzipped)",
+          status: "Aktif",
+          updated: true,
+          desc: "SPA ES-module + Tailwind/DaisyUI lulus bajet <=131,072 B (130,193 B di check-public.py; baki 879 B), dwibahasa EN/BM, auto-rollback UCI 30s. Fasa 3 menggantikan pages/pihole.js dengan pages/dns.js (#/dns), membuang polling mati alphawrt-pihole dari home.js, menambah pemilih DNS per-peranti pada devices.js, dan mengekalkan lencongan penanda buku #/pihole -> #/dns.",
+          paths: ["package/alphawrt-ui/", "app.js", "pages/dns.js", "pages/home.js", "pages/devices.js", "lib/i18n.js", "alphawrt-ui.json"]
+        },
+        {
+          cat: "6",
+          name: "Monitor & Alatan Lanjutan (Netstat, Routes, 24j Trafik & WoL)",
+          status: "Aktif",
+          updated: true,
+          desc: "Dinaik taraf dalam Fasa 3: Selain graf langsung 2s, Ping, Traceroute, NSLookup & Log Sistem, rpcd/ideas.tools & pages/tools.js kini menyediakan Active Connections / Netstat (Top-K nf_conntrack), Jadual Penghalaan IPv4/IPv6 & ARP (routes), graf sejarah trafik WAN 24 jam berasaskan RAM (/tmp/alphawrt/traf.hist, 1,440 sampel ~70 KiB), serta Wake-on-LAN berfungsi penuh dengan pakej etherwake.",
+          paths: ["package/alphawrt-ui/root/usr/libexec/rpcd/ideas.tools", "pages/tools.js", "usr/sbin/alphawrt-linemon", "config/gn630v.config", "alphawrt-ui.json"]
+        },
+        {
+          cat: "6",
+          name: "LuCI Tersuai (luci-theme-alphawrt) & Alat Diagnostik CLI",
+          status: "Aktif",
+          desc: "Tema LuCI tersuai (Auto/Cerah/Gelap, kongsi sesi Simple UI), paparan status LuCI (admin/status/fibre, fibre-topology, fibre-provisioning OMCI MIB, cpu, widget Overview 15_pon.js & 21_cpu.js), lencongan laluan legasi /basic/* ke Simple UI, serta alat CLI ethtool-full dan htop.",
+          paths: ["config/gn630v.config", "package/luci-app-alphawrt/", "luci-theme-alphawrt", "luci-app-xpon", "luci-app-usteer", "luci-app-sqm"]
+        },
+
+        /* Cat 7 */
+        {
+          cat: "7",
+          name: "Pengesahan Perkakasan HIL (A1–A14) & Binaan Semula CI Linux",
+          status: "Isu Ditemui",
+          desc: "Semua perubahan Fasa 3 telah lulus ujian sintaks & fungsian luar talian (167/167 + 52/52 + check-public.py), tetapi binaan semula CI Linux bagi komit baharu (semakan saiz rootfs selepas tambah etherwake + ddns-scripts + dnsdirector), pengesahan /dev/watchdog, dan ujian HIL A1–A14 pada GN630V sebenar belum dijalankan.",
+          paths: ["docs/ACCEPTANCE.md", "docs/STABILITY-AUDIT.md", "tools/budget.py"]
+        },
+        {
+          cat: "7",
+          name: "CONFIG_KERNEL_DYNAMIC_DEBUG=y & Tiada Watchdog WAN L3",
+          status: "Isu Ditemui",
+          desc: "config/gn630v.config:32 masih mengaktifkan CONFIG_KERNEL_DYNAMIC_DEBUG=y (belum diaudit sama ada diperlukan oleh kernel-patches/0018), dan alphawrt-linemon hanya memulihkan kegagalan PADO GPON tanpa watchdog ping gerbang L3 pilihan bagi Ethernet WAN / PPPoE pegun.",
+          paths: ["config/gn630v.config:32", "kernel-patches/0018", "usr/sbin/alphawrt-linemon"]
+        },
+        {
+          cat: "7",
+          name: "Trek Audio Video Pengenalan (site/ideaswrt/media/ideaswrt-intro.mp4)",
+          status: "Sisa UI / Perlu Kemas Kini",
+          desc: "Laman web site/ideaswrt/index.html, sari kata ideaswrt-ms.vtt, dan semua skrip video-studio (narasi.txt, features.html, align_audio.py, alignment.json) kini mempunyai 0 rujukan Pi-hole atau Speedtest. Hanya fail binari ideaswrt-intro.mp4 sedia ada yang masih menggunakan rakaman audio lama sehingga dirender semula melalui TTS + build_video.py.",
+          paths: ["site/ideaswrt/media/ideaswrt-intro.mp4", "video-studio/scripts/build_video.py", "video-studio/narasi.txt", "site/ideaswrt/media/ideaswrt-ms.vtt"]
+        },
+        {
+          cat: "7",
+          name: "Pi-hole (package/alphawrt-pihole/, pihole-ftl 6.8, pihole-web 6.6)",
+          status: "Pilihan / Tidak Dipasang",
+          desc: "Sengaja TIDAK dipasang dalam config/gn630v.config (hala tuju DNS Director Sahaja). Semua halaman mati UI (pages/pihole.js), ACL alphawrt-pihole, polling home.js serta rujukan laman web/skrip video telah dibersihkan dalam Fasa 3; sumber pakej kekal dorman di repositori untuk pengguna binaan tersuai.",
+          paths: ["package/alphawrt-pihole/", "package/pihole-ftl/", "package/pihole-web/"]
+        },
+        {
+          cat: "7",
+          name: "Speedtest (package/alphawrt-speedtest/)",
+          status: "Pilihan / Tidak Dipasang",
+          desc: "Klien TCP Ookla C (src/speedtest.c) + rpcd alphawrt-speedtest.uc wujud dalam kod sumber tetapi tidak dipilih dalam config/gn630v.config. Teks promosi lama di video-studio/compositions/features.html:64 telah dikemas kini dalam Fasa 3.",
+          paths: ["package/alphawrt-speedtest/", "video-studio/compositions/features.html:64"]
+        },
+        {
+          cat: "7",
+          name: "Suara / Port FXS TEL (alphawrt-voice, baresip)",
+          status: "Pilihan / Tidak Dipasang",
+          desc: "Tidak dipilih dalam config/gn630v.config dan tiada halaman Phone dalam Simple UI. build.sh masih menampal libre/baresip untuk mbedtls serta menyokong FXS ProSLIC proprietari secara bersyarat (voip/airoha_voip tidak berada dalam repositori awam).",
+          paths: ["package/alphawrt-voice/", "feed-patches/baresip-990-plain-contact-user.patch", "build.sh"]
+        },
+        {
+          cat: "7",
+          name: "Integrasi UI Tailscale",
+          status: "Pilihan / Tidak Dipasang",
+          desc: "Flash GN630V terlalu terhad untuk membundel Tailscale secara lalai. pages/vpn.js menyemak tailscale.get_status dan kekal tersembunyi melainkan dipasang secara manual.",
+          paths: ["pages/vpn.js:80,377", "alphawrt-ui.json"]
+        },
+        {
+          cat: "7",
+          name: "Perkhidmatan Pilihan Home Lab (iperf3, miniupnpd, prometheus)",
+          status: "Pilihan / Tidak Dipasang",
+          desc: "Backend rpcd alphawrt-homelab disertakan bersama luci-app-alphawrt dan kini etherwake telah diaktifkan untuk WoL, manakala daemon pilihan iperf3, miniupnpd dan prometheus-node-exporter-lua kekal tidak dipasang dalam binaan lalai.",
+          paths: ["package/luci-app-alphawrt/root/usr/libexec/rpcd/alphawrt-homelab", "etc/init.d/alphawrt-iperf3", "91_alphawrt_homelab", "usr/lib/lua/prometheus-collectors/alphawrt.lua"]
+        },
+        {
+          cat: "7",
+          name: "Cangkuk Kernel Zapret / NFQUEUE & Artifak Kernel Dorman",
+          status: "Pilihan / Tidak Dipasang",
+          desc: "Modul kernel CONFIG_PACKAGE_kmod-nft-queue=y disertakan tanpa alat userspace Zapret; tampalan kernel AN7581/SK-G7220 (kernel-patches/0013, 0020, 0023) dan cangkuk rpcd alphawrt-wan-mode kekal dorman pada GN630V.",
+          paths: ["config/gn630v.config:25–26", "kernel-patches/0013", "kernel-patches/0020", "kernel-patches/0023", "rpcd/alphawrt"]
+        }
+      ];
+
+      /* ================= DATA: 16 ISP PROFILES ================= */
+      const ISP_PROFILES = [
+        { num: 1, id: "unifi", name: "Unifi (TM)", proto: "PPPoE", vlan: "500", notes: "IPTV VLAN 600 (LAN 4), bridge_trunk: true, stock_identity: true" },
+        { num: 2, id: "maxis", name: "Maxis Fibre · TM", proto: "PPPoE", vlan: "621", notes: "Infrastruktur HSBB TM" },
+        { num: 3, id: "maxis-11", name: "Maxis Fibre · Maxis (11)", proto: "PPPoE", vlan: "11", notes: "Rangkaian gentian Maxis sendiri" },
+        { num: 4, id: "celcom", name: "CelcomDigi · Celcom / TM", proto: "PPPoE", vlan: "623", notes: "Infrastruktur TM" },
+        { num: 5, id: "digi", name: "CelcomDigi · Digi / TM", proto: "PPPoE", vlan: "629", notes: "Infrastruktur TM" },
+        { num: 6, id: "celcom-101", name: "CelcomDigi · Celcom / Allo, SACOFA, CTSB", proto: "PPPoE", vlan: "101", notes: "Allo, SACOFA (Sarawak), CTSB (Sabah)" },
+        { num: 7, id: "astro", name: "Astro Fibre · TM", proto: "PPPoE", vlan: "630", notes: "Infrastruktur TM" },
+        { num: 8, id: "time-ont", name: "TIME · Ethernet", proto: "PPPoE", vlan: "0 (Untagged)", notes: "ethernet_only: true (melalui ONT TIME)" },
+        { num: 9, id: "time", name: "TIME · VLAN 499", proto: "PPPoE", vlan: "499", notes: "omcc_version: \"128\" (GPON terus)" },
+        { num: 10, id: "viewqwest", name: "ViewQwest · TM", proto: "PPPoE", vlan: "624", notes: "Infrastruktur TM" },
+        { num: 11, id: "allo", name: "Allo / City Broadband · Ethernet", proto: "DHCP", vlan: "0 (Untagged)", notes: "ethernet_only: true" },
+        { num: 12, id: "allo-990", name: "Allo · GPON PPPoE", proto: "PPPoE", vlan: "990", notes: "gpon_only: true" },
+        { num: 13, id: "allo-992", name: "Allo · GPON DHCP", proto: "DHCP", vlan: "992", notes: "gpon_only: true" },
+        { num: 14, id: "umobile", name: "U Mobile Fibre · Allo", proto: "DHCP", vlan: "0 (Untagged)", notes: "ethernet_only: true" },
+        { num: 15, id: "converge", name: "Converge (Filipina)", proto: "DHCP", vlan: "10", notes: "stock_prefill: true" },
+        { num: 16, id: "other", name: "Lain-lain / Manual", proto: "DHCP", vlan: "0 (Untagged)", notes: "stock_identity: true" }
+      ];
+
+      /* ================= DATA: PARITY MATRIX (POST-PHASE-3, 9 DOMAINS) ================= */
+      const PARITY_ROWS = [
+        {
+          domain: "1. Network Map & Kawalan Klien",
+          merlin: "Topologi interaktif (WAN -> Penghala -> Klien), ikon tersuai, lebar jalur langsung per-klien, DHCP statik, sekatan MAC + jadual kawalan ibu bapa mengikut masa, Bandwidth Limiter per-klien, AiMesh.",
+          ideas: "Jalur kesihatan gaya Merlin (pages/home.js, tanpa polling mati Pi-hole), topologi boleh klik, lencana DNS per-peranti & pemilih DNS Director dalam modal Devices, sekatan MAC satu klik (filter - 10), Wake-on-LAN (etherwake), serta optik GPON RX dBm & O1–O7. Masih tiada: trafik langsung per-klien & jadual masa kawalan ibu bapa.",
+          tier: "partial",
+          badge: "Separa",
+          note: "Hampir setara; mengatasi pada GPON & DNS per-peranti, kurang trafik per-klien & jadual"
+        },
+        {
+          domain: "2. DNS Director & Privasi",
+          merlin: "DNS Director penuh (Global + Per-MAC + Custom 1–3 + Router/No Redirection + Port 53 DNAT), UI DoT Stubby, togol DNSSEC, togol Rebind Protection.",
+          ideas: "Naik taraf Fasa 3: table inet alphawrt_dnsdir kendiri tanpa Pi-hole (Global + Per-MAC + 10 pratetap + Custom 1–3 + hairpin NAT), sekatan Port 853 DoT/DoQ + anti-bocor IPv6 Port 53 di filter - 10 + NXDOMAIN DoH/Canary/Private Relay, UI #/dns + modal Devices, upstream dnsproxy terenkripsi (DoH/HTTP3/DoQ/DoT), Rebind Protection + whitelist. Pilihan berbaki: DNSSEC tempatan (dnsmasq-full).",
+          tier: "ok",
+          badge: "Setara / Lebih Baik",
+          note: "Pariti Merlin dicapai + lebih unggul pada DoH/HTTP3/DoQ & anti-pintas 853"
+        },
+        {
+          domain: "3. VPN Director & VPN",
+          merlin: "VPN Director sebenar: sehingga 5x OpenVPN + 5x klien WireGuard keluar, penghalaan berasaskan dasar (IP/CIDR sumber & destinasi -> WAN/OVPN/WGC), Kill Switch pra-WAN, serta pelayan OpenVPN & WireGuard.",
+          ideas: "Kini dilabel jujur sebagai WireGuard VPN Server (pages/vpn.js): persediaan 1-klik wg0, profil Full/Split + QR SVG + .conf, kunci peribadi klien tidak lagi disimpan dalam UCI, dan ddns-scripts kini dibundel untuk IP dinamik Unifi/Maxis. Jurang kekal: tiada klien WireGuard/OpenVPN keluar, tiada PBR & tiada Kill Switch.",
+          tier: "gap",
+          badge: "Jurang",
+          note: "Pelayan WG + DDNS + kebersihan kunci kukuh; tiada klien VPN keluar / PBR"
+        },
+        {
+          domain: "4. QoS / SQM + PPE Offload",
+          merlin: "Adaptive QoS, Traditional QoS, Bandwidth Limiter, dan CakeQoS-Merlin. Mengaktifkan Cake terus mematikan Broadcom Flow Cache / Runner secara deterministik.",
+          ideas: "Naik taraf Fasa 3: sqm-scripts + CAKE + pratetap ISP Malaysia (Unifi/TIME/Maxis, 44B/18B) dengan suis atomik lib/sqm.js menogol firewall.@defaults[0].flow_offloading dalam save(ops) supaya fw4 memuat semula serta-merta tanpa reboot (memadam PPE alphawrt_hw + flowtable perisian). Menunggu pengesahan HIL Waveform A+.",
+          tier: "ok",
+          badge: "Setara / Lebih Baik",
+          note: "Pepijat konflik hidup ditutup; menunggu pengesahan throughput HIL"
+        },
+        {
+          domain: "5. Traffic Monitor & Telemetri",
+          merlin: "Graf masa nyata + sejarah 24 jam / harian / bulanan (rstats di JFFS/USB), trafik per-IP (cstats / IPTraffic), suhu CPU/RAM, jadual Active Connections.",
+          ideas: "Naik taraf Fasa 3: Graf sparkline 2s (60s) + sejarah trafik WAN 24 jam berasaskan RAM (/tmp/alphawrt/traf.hist, 1,440 sampel ~70 KiB, sifar kehausan flash) + Active Connections (Netstat), CPU per-teras, RAM, Flash %, Conntrack & penderia haba. Masih tiada: sejarah harian/bulanan kekal & trafik per-IP.",
+          tier: "partial",
+          badge: "Separa",
+          note: "Kini ada sejarah 24j RAM & Netstat; tiada sejarah bulanan atau per-IP"
+        },
+        {
+          domain: "6. Wi-Fi, Guest & Penjadual",
+          merlin: "Dwi/Tri-jalur + Smart Connect, Guest Network Pro (pelbagai VLAN, had lebar jalur, DNS khas, pemasa), jadual Wi-Fi 24j per-hari, kuasa TX, penapis MAC, AiMesh.",
+          ideas: "MT7916 Wi-Fi 6 (160 MHz, WPA2/WPA3), Smart Connect + usteer 802.11k/v, alphawrt-chanheal CSA pemulihan kendiri (respawn 3600 5 0 — lebih baik daripada Auto Merlin!), Guest terasing (kini diliputi DNS Director), 4 SSID tambahan, Site Survey, dan wifi-sched dengan pembaikan overnight shift-days (9 ujian lulus). Kurang grid per-hari & had kadar Guest.",
+          tier: "ok",
+          badge: "Setara / Lebih Baik",
+          note: "Pariti kukuh & mengatasi pada CSA chanheal; pepijat overnight ditutup"
+        },
+        {
+          domain: "7. Network Tools & Diagnostik",
+          merlin: "Ping, Traceroute, NSLookup, Netstat / Netstat-NAT / Routing / ARP, Wake-on-LAN, Speedtest terbina, Log Tanpa Wayar, Log Sistem.",
+          ideas: "Naik taraf Fasa 3: Ping, Traceroute (v4/v6), NSLookup, Active Connections / Netstat (Top-K conntrack), Jadual Penghalaan IPv4/IPv6 & ARP (ideas.tools), Wake-on-LAN berfungsi penuh (etherwake dibundel), Log Sistem boleh cari, serta Diagnostik GPON 24j (pages/fibre.js). Hanya alphawrt-speedtest tidak dibundel.",
+          tier: "ok",
+          badge: "Setara / Lebih Baik",
+          note: "Pariti penuh + mengatasi pada GPON; hanya Speedtest kekal pilihan"
+        },
+        {
+          domain: "8. PPPoE, IPv6, WAN & GPON",
+          merlin: "PPPoE/DHCP/Static, profil VLAN IPTV, Dual-WAN (Failover/LB), DDNS (Let's Encrypt + pelbagai penyedia), UPnP, DMZ, NAT Loopback, IPv6 lengkap, klon MAC WAN.",
+          ideas: "Mengatasi Merlin pada GPON Malaysia: EN7571 xPON natif, 5 mod, 16 profil ISP (Unifi/Maxis/TIME/CelcomDigi/Astro/Allo/U Mobile + IPTV VLAN 600), penutupan bersih PPPoE LCP/PADT, RFC 8978 stale IPv6 kill, SYNPROXY auto, QDMA Ring 4=128, dan kini ddns-scripts dibundel. Kurang Dual-WAN & UPnP/DMZ UI.",
+          tier: "ok",
+          badge: "Setara / Lebih Baik",
+          note: "Mengatasi pada GPON Malaysia + DDNS kini tersedia; kurang Dual-WAN"
+        },
+        {
+          domain: "9. Dual-Bank Flash & Pemulihan",
+          merlin: "Flash satu bank pada kebanyakan model (bergantung pada CFE/Rescue Utility); sandaran JFFS; muat naik manual (tiada auto-rollback bagi konfigurasi LAN/WAN rosak).",
+          ideas: "Mengatasi Merlin: isolasi Dual-Bank A/B tidak memusnahkan bank stok, butang Switch to stock, pengesahan imej gn630v_check_image() (patches/0021), auto-rollback UCI 30–90s (lib/apply.js), OTA bertandatangan Ed25519 usign, pemulihan RAM-boot TFTP.",
+          tier: "ok",
+          badge: "Setara / Lebih Baik",
+          note: "Mengatasi Merlin secara menyeluruh"
+        }
+      ];
+
+      /* ================= DATA: PRIORITIZED ACTION PLAN (POST-PHASE-3) ================= */
+      const ACTION_PLAN = [
+        {
+          phase: "P0",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P0.1",
+          title: "Bina DNS Director Kendiri Pariti Merlin (Tanpa Pi-hole)",
+          points: [
+            "<strong>Terlaksana:</strong> <code>/etc/config/dnsdirector</code>, <code>/usr/libexec/alphawrt/dnsdirector</code> (<code>table inet alphawrt_dnsdir</code> pada <code>dstnat</code> &amp; <code>forward/input filter - 10</code>), <code>dnsdirector.fw4</code>, <code>alphawrt-dnsdirector</code>, dan <code>96_alphawrt_dnsdirector</code> — lulus <strong>52/52</strong> asersi fungsian &amp; <code>sh -n</code>.",
+            "<strong>UI &amp; Upstream Terenkripsi:</strong> <code>pages/dns.js</code> (<code>#/dns</code>), <code>lib/dns.js</code> (sambung terus ke <code>dnsproxy.global</code>/<code>servers</code> + Rebind Protection), pemilih pantas di <code>pages/devices.js</code>, dan pembuangan <code>pages/pihole.js</code>."
+          ],
+          files: ["etc/config/dnsdirector", "usr/libexec/alphawrt/dnsdirector", "pages/dns.js", "lib/dns.js", "pages/devices.js"]
+        },
+        {
+          phase: "P0",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P0.2",
+          title: "Baiki Konflik Hidup SQM + PPE / Software Offload",
+          points: [
+            "<strong>Terlaksana:</strong> <code>lib/sqm.js</code> kini menogol <code>firewall.@defaults[0].flow_offloading</code> (<code>0</code> bila SQM aktif, <code>1</code> bila mati; <code>flow_offloading_hw=0</code>) secara atomik dalam <code>save(ops)</code>.",
+            "Memaksa <code>fw4</code> dimuat semula serta-merta tanpa reboot untuk memadam <code>table inet alphawrt_hw</code> dan flowtable perisian <code>ft</code>."
+          ],
+          files: ["package/alphawrt-ui/root/www/alphawrt/lib/sqm.js", "patches/0022"]
+        },
+        {
+          phase: "P0",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P0.3",
+          title: "Baiki Infinite Respawn (3600 5 0) untuk DNS & Daemon Teras",
+          points: [
+            "<strong>Terlaksana:</strong> <code>alphawrt-linemon</code>, <code>alphawrt-chanheal</code>, dan <code>dnsproxy.init</code> (melalui tampalan <code>sed</code> idempoten dalam <code>build.sh</code>) kini menggunakan <code>procd_set_param respawn 3600 5 0</code>.",
+            "Disahkan melalui <code>tests/test_syntax.py</code> (<code>test_stability_config_and_respawn</code>) dan <code>sh -n</code>."
+          ],
+          files: ["build.sh", "etc/init.d/alphawrt-linemon", "etc/init.d/alphawrt-chanheal", "tests/test_syntax.py"]
+        },
+        {
+          phase: "P0",
+          done: false,
+          statusLabel: "Menunggu (CI Linux & Perkakasan)",
+          id: "P0.4",
+          title: "Binaan Semula CI Linux & Ujian Penerimaan HIL (A1–A14)",
+          points: [
+            "<strong>Menunggu:</strong> Kompil imej rasmi baharu pada pelari CI Linux bagi mengesahkan saiz kernel/rootfs selepas penambahan <code>etherwake</code>, <code>ddns-scripts</code> &amp; <code>dnsdirector</code>.",
+            "Jalankan kesemua baris <strong>A1–A14</strong> pada unit sebenar GN630V AX3000: sahkan <code>/dev/watchdog</code>, rendaman 24–72j gigabit + GPON, SQM Waveform A+, dan ketepatan kaunter <code>/proc/net/dev</code> di bawah PPE."
+          ],
+          files: ["docs/ACCEPTANCE.md", "tools/budget.py", "config/gn630v.config"]
+        },
+        {
+          phase: "P1",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P1.1",
+          title: "Baiki Pepijat Anjakan Hari Overnight wifi-sched",
+          points: [
+            "<strong>Terlaksana:</strong> Pembantu <code>shift-days</code> dalam <code>wifi-sched</code> dan kemas kini <code>ideas.tools</code> menganjak hari cron <code>on</code> sebanyak <code>(d + 1) % 7</code> apabila <code>off_time &gt; on_time</code>.",
+            "Lulus kesemua <strong>9 kes ujian unit</strong> berparameter (<code>test_wifi_sched_shift_days</code>)."
+          ],
+          files: ["usr/libexec/alphawrt-ui/wifi-sched", "rpcd/ideas.tools", "tests/test_syntax.py"]
+        },
+        {
+          phase: "P1",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P1.2",
+          title: "Kurangkan Kehausan Flash SPI-NAND alphawrt-linemon",
+          points: [
+            "<strong>Terlaksana:</strong> Menggantikan <code>touch &amp;&amp; sync</code> setiap 30 minit dengan semakan epoch 2025: tulis sekali bila NTP mula segerak, kemudian setiap <strong>12 jam</strong> sahaja (atau sejam jika NTP belum segerak); sifar <code>sync</code> rutin."
+          ],
+          files: ["package/luci-app-alphawrt/root/usr/sbin/alphawrt-linemon"]
+        },
+        {
+          phase: "P1",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P1.3",
+          title: "Tambah ddns-scripts + Penamaan Jujur WireGuard & Kebersihan Kunci",
+          points: [
+            "<strong>Terlaksana:</strong> <code>CONFIG_PACKAGE_ddns-scripts=y</code> ditambah ke <code>config/gn630v.config</code> &amp; <code>build.sh</code> (skrip cangkerang tulen, sifar kebergantungan berat).",
+            "<strong>Terlaksana:</strong> <code>pages/vpn.js</code> dinamakan semula kepada <strong>WireGuard VPN Server</strong> dan tidak lagi menyimpan <code>client_key</code> dalam UCI. <em>(Nota: klien WG keluar + PBR kekal sebagai pilihan P2.3.)</em>"
+          ],
+          files: ["config/gn630v.config", "build.sh", "pages/vpn.js", "lib/i18n.js"]
+        },
+        {
+          phase: "P1",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P1.4",
+          title: "Tambah Pemapar Netstat / Active Connections & Jadual Penghalaan",
+          points: [
+            "<strong>Terlaksana:</strong> Kaedah <code>connections</code> (Top-K <code>nf_conntrack</code>) &amp; <code>routes</code> (IPv4, IPv6, ARP/Neigh) ditambah ke <code>rpcd/ideas.tools</code> dan dipaparkan dalam tab baharu <code>pages/tools.js</code> (sifar pakej tambahan)."
+          ],
+          files: ["rpcd/ideas.tools", "pages/tools.js", "alphawrt-ui.json"]
+        },
+        {
+          phase: "P1",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P1.5",
+          title: "Bundel etherwake (WoL) & Pembersihan Sisa Pi-hole / Speedtest",
+          points: [
+            "<strong>Terlaksana:</strong> <code>CONFIG_PACKAGE_etherwake=y</code> ditambah dalam <code>config/gn630v.config</code> &amp; <code>build.sh</code>.",
+            "<strong>Terlaksana:</strong> 0 rujukan Pi-hole atau Speedtest tinggal pada <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>; <code>docs/STABILITY-AUDIT.md</code> dikemas kini dengan §3 Fasa 3."
+          ],
+          files: ["config/gn630v.config", "site/ideaswrt/index.html", "video-studio/", "docs/STABILITY-AUDIT.md"]
+        },
+        {
+          phase: "P2",
+          done: true,
+          statusLabel: "Selesai (Kod & Ujian Luar Talian)",
+          id: "P2.1",
+          title: "Sejarah Trafik WAN 24 Jam (RAM Sahaja · Sifar Kehausan Flash)",
+          points: [
+            "<strong>Terlaksana:</strong> <code>alphawrt-linemon</code> mensampel RX/TX WAN setiap 60s ke <code>/tmp/alphawrt/traf.hist</code> (had 1,440 baris &asymp; 70 KiB RAM, sifar penulisan flash), dibaca oleh <code>ideas.tools.traffic_history</code> dan dipaparkan di <code>pages/tools.js</code>."
+          ],
+          files: ["usr/sbin/alphawrt-linemon", "rpcd/ideas.tools", "pages/tools.js"]
+        },
+        {
+          phase: "P2",
+          done: false,
+          statusLabel: "Pilihan (Menunggu CI)",
+          id: "P2.2",
+          title: "Pilihan Pengesahan DNSSEC (Penilaian dnsmasq-full)",
+          points: [
+            "<strong>Pilihan:</strong> Selepas binaan semula CI Linux mengesahkan baki flash baharu, nilaikan tambahan ~150–250 KiB bagi <code>dnsmasq-full</code> terhadap had 14 MiB; jika margin kekal &ge; 1.5 MiB, dedahkan kotak semak DNSSEC dalam <code>#/dns</code>."
+          ],
+          files: ["config/gn630v.config", "tools/budget.py", "pages/dns.js"]
+        },
+        {
+          phase: "P2",
+          done: false,
+          statusLabel: "Pilihan",
+          id: "P2.3",
+          title: "Klien WireGuard Outbound PBR, Grid Wi-Fi & Had Guest",
+          points: [
+            "<strong>Pilihan:</strong> Tambah klien WireGuard keluar + Policy-Based Routing (<code>pbr</code> / <code>ip rule</code>) + Kill Switch sekiranya mahu menutup jurang terakhir VPN Director.",
+            "Kembangkan <code>wifi-sched</code> kepada grid per-hari serta pilihan had masa/lebar jalur (<code>tc</code>) bagi <code>br-guest</code>."
+          ],
+          files: ["pages/vpn.js", "usr/libexec/alphawrt-ui/wifi-sched", "rpcd/alphawrt.wifi"]
+        },
+        {
+          phase: "P2",
+          done: false,
+          statusLabel: "Pilihan",
+          id: "P2.4",
+          title: "Watchdog WAN L3, Audit Dynamic Debug & Audio MP4",
+          points: [
+            "<strong>Pilihan:</strong> Tambah pemulihan ping gerbang L3 pilihan bagi Ethernet WAN / PPPoE pegun dan semak sama ada <code>CONFIG_KERNEL_DYNAMIC_DEBUG=y</code> di <code>config/gn630v.config:32</code> boleh dimatikan.",
+            "Render semula trek audio binari <code>site/ideaswrt/media/ideaswrt-intro.mp4</code> menggunakan <code>video-studio/narasi.txt</code> terkini apabila bersedia."
+          ],
+          files: ["config/gn630v.config:32", "usr/sbin/alphawrt-linemon", "site/ideaswrt/media/ideaswrt-intro.mp4"]
+        }
+      ];
+
+      /* ================= HELPER: ESCAPE HTML ================= */
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* ================= RENDER: CATALOG + INTERACTIVE FILTERS ================= */
+      const statusOrder = [
+        "Semua",
+        "Aktif",
+        "Pilihan / Tidak Dipasang",
+        "Sisa UI / Perlu Kemas Kini",
+        "Isu Ditemui"
+      ];
+
+      const state = {
+        status: "Semua",
+        cat: "all",
+        query: ""
+      };
+
+      const statusFiltersEl = document.getElementById("statusFilters");
+      const catalogContainerEl = document.getElementById("catalogContainer");
+      const catalogCounterEl = document.getElementById("catalogCounter");
+      const catalogSearchEl = document.getElementById("catalogSearch");
+      const catSelectEl = document.getElementById("catSelect");
+      const resetCatalogBtn = document.getElementById("resetCatalogBtn");
+
+      function countByStatus(st) {
+        if (st === "Semua") return CATALOG_ITEMS.length;
+        return CATALOG_ITEMS.filter(function (item) { return item.status === st; }).length;
+      }
+
+      function renderStatusButtons() {
+        statusFiltersEl.innerHTML = statusOrder.map(function (st) {
+          const active = state.status === st ? " active" : "";
+          return '<button type="button" class="filter-btn' + active + '" data-status="' + esc(st) + '">' +
+            esc(st) + ' <span class="filter-count">(' + countByStatus(st) + ')</span></button>';
+        }).join("");
+      }
+
+      function renderCatalog() {
+        const q = state.query.trim().toLowerCase();
+        const filtered = CATALOG_ITEMS.filter(function (item) {
+          if (state.status !== "Semua" && item.status !== state.status) return false;
+          if (state.cat !== "all" && item.cat !== state.cat) return false;
+          if (!q) return true;
+          const hay = (
+            item.name + " " +
+            CATEGORIES[item.cat] + " " +
+            item.status + " " +
+            item.desc + " " +
+            item.paths.join(" ")
+          ).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+
+        catalogCounterEl.textContent = "Memaparkan " + filtered.length + " daripada " + CATALOG_ITEMS.length + " fungsi";
+        const isFiltered = state.status !== "Semua" || state.cat !== "all" || q.length > 0;
+        resetCatalogBtn.style.display = isFiltered ? "inline-flex" : "none";
+
+        if (filtered.length === 0) {
+          catalogContainerEl.innerHTML = '<div class="empty-state"><strong>Tiada fungsi sepadan ditemui.</strong><br>Cuba kata kunci lain atau tetapkan semula penapis status/kategori.</div>';
+          return;
+        }
+
+        const groups = {};
+        filtered.forEach(function (item) {
+          if (!groups[item.cat]) groups[item.cat] = [];
+          groups[item.cat].push(item);
+        });
+
+        const html = Object.keys(groups).sort().map(function (catKey) {
+          const items = groups[catKey];
+          const cards = items.map(function (item) {
+            const meta = STATUS_META[item.status] || { cls: "badge-neutral", cardCls: "" };
+            const extraCls = item.updated ? " status-aktif-new" : "";
+            const badgeText = item.updated ? (item.status + " · Fasa 3") : item.status;
+            const pathHtml = item.paths.map(function (p) {
+              return "<code>" + esc(p) + "</code>";
+            }).join("");
+            return '<article class="feat-card ' + meta.cardCls + extraCls + '">' +
+              '<div class="feat-top">' +
+                '<div class="feat-title">' + esc(item.name) + '</div>' +
+                '<span class="badge ' + meta.cls + '">' + esc(badgeText) + '</span>' +
+              '</div>' +
+              '<p class="feat-body">' + esc(item.desc) + '</p>' +
+              '<div class="feat-paths">' + pathHtml + '</div>' +
+            '</article>';
+          }).join("");
+
+          return '<div class="catalog-group">' +
+            '<div class="catalog-group-head">' +
+              '<h3>' + esc(CATEGORIES[catKey]) + '</h3>' +
+              '<span class="badge badge-neutral">' + items.length + ' item</span>' +
+            '</div>' +
+            '<div class="catalog-grid">' + cards + '</div>' +
+          '</div>';
+        }).join("");
+
+        catalogContainerEl.innerHTML = html;
+      }
+
+      statusFiltersEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button[data-status]");
+        if (!btn) return;
+        state.status = btn.getAttribute("data-status");
+        renderStatusButtons();
+        renderCatalog();
+      });
+
+      catalogSearchEl.addEventListener("input", function () {
+        state.query = catalogSearchEl.value;
+        renderCatalog();
+      });
+
+      catSelectEl.addEventListener("change", function () {
+        state.cat = catSelectEl.value;
+        renderCatalog();
+      });
+
+      resetCatalogBtn.addEventListener("click", function () {
+        state.status = "Semua";
+        state.cat = "all";
+        state.query = "";
+        catalogSearchEl.value = "";
+        catSelectEl.value = "all";
+        renderStatusButtons();
+        renderCatalog();
+      });
+
+      renderStatusButtons();
+      renderCatalog();
+
+      /* ================= RENDER: ISP TABLE ================= */
+      const ispTableBody = document.getElementById("ispTableBody");
+      const ispFiltersEl = document.getElementById("ispFilters");
+
+      function renderIspTable(protoFilter) {
+        const rows = ISP_PROFILES.filter(function (row) {
+          return protoFilter === "all" || row.proto === protoFilter;
+        });
+        ispTableBody.innerHTML = rows.map(function (r) {
+          const protoBadge = r.proto === "PPPoE"
+            ? '<span class="badge badge-info">PPPoE</span>'
+            : '<span class="badge badge-ok">DHCP</span>';
+          return '<tr>' +
+            '<td>' + r.num + '</td>' +
+            '<td><code>' + esc(r.id) + '</code></td>' +
+            '<td style="color:var(--ink);font-weight:600">' + esc(r.name) + '</td>' +
+            '<td>' + protoBadge + '</td>' +
+            '<td><code>' + esc(r.vlan) + '</code></td>' +
+            '<td>' + esc(r.notes) + '</td>' +
+          '</tr>';
+        }).join("");
+      }
+
+      ispFiltersEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button[data-isp]");
+        if (!btn) return;
+        ispFiltersEl.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        renderIspTable(btn.getAttribute("data-isp"));
+      });
+      renderIspTable("all");
+
+      /* ================= RENDER: PARITY MATRIX ================= */
+      const parityTableBody = document.getElementById("parityTableBody");
+      const parityFiltersEl = document.getElementById("parityFilters");
+
+      function renderParity(tierFilter) {
+        const rows = PARITY_ROWS.filter(function (r) {
+          return tierFilter === "all" || r.tier === tierFilter;
+        });
+        parityTableBody.innerHTML = rows.map(function (r) {
+          const cls = r.tier === "ok" ? "badge-ok" : (r.tier === "partial" ? "badge-warn" : "badge-err");
+          return '<tr>' +
+            '<td>' + esc(r.domain) + '</td>' +
+            '<td>' + esc(r.merlin) + '</td>' +
+            '<td>' + esc(r.ideas) + '</td>' +
+            '<td><span class="badge ' + cls + '">' + esc(r.badge) + '</span><div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4">' + esc(r.note) + '</div></td>' +
+          '</tr>';
+        }).join("");
+      }
+
+      parityFiltersEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button[data-parity]");
+        if (!btn) return;
+        parityFiltersEl.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        renderParity(btn.getAttribute("data-parity"));
+      });
+      renderParity("all");
+
+      /* ================= RENDER: ACTION PLAN ================= */
+      const planContainer = document.getElementById("planContainer");
+      const planFiltersEl = document.getElementById("planFilters");
+      const planStatusFiltersEl = document.getElementById("planStatusFilters");
+      const planState = { phase: "all", pstatus: "all" };
+
+      function renderPlan() {
+        const items = ACTION_PLAN.filter(function (item) {
+          if (planState.phase !== "all" && item.phase !== planState.phase) return false;
+          if (planState.pstatus === "done" && !item.done) return false;
+          if (planState.pstatus === "pending" && item.done) return false;
+          return true;
+        });
+
+        if (items.length === 0) {
+          planContainer.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><strong>Tiada kad tindakan bagi gabungan penapis ini.</strong></div>';
+          return;
+        }
+
+        planContainer.innerHTML = items.map(function (item) {
+          const pLower = item.phase.toLowerCase();
+          const doneCls = item.done ? " is-done" : "";
+          const phaseBadgeCls = item.phase === "P0" ? "badge-err" : (item.phase === "P1" ? "badge-warn" : "badge-info");
+          const statusBadgeCls = item.done ? "badge-ok" : (item.phase === "P0" ? "badge-err" : "badge-warn");
+          const pts = item.points.map(function (pt) {
+            return "<li>" + pt + "</li>";
+          }).join("");
+          const files = item.files.map(function (f) {
+            return "<code>" + esc(f) + "</code>";
+          }).join("");
+          return '<article class="plan-card ' + pLower + doneCls + '">' +
+            '<div class="plan-head">' +
+              '<span class="plan-id">' + esc(item.id) + '</span>' +
+              '<div class="plan-badges">' +
+                '<span class="badge ' + phaseBadgeCls + '">' + esc(item.phase) + '</span>' +
+                '<span class="badge ' + statusBadgeCls + '">' + esc(item.statusLabel) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<h3 class="plan-title">' + esc(item.title) + '</h3>' +
+            '<ul class="plan-points">' + pts + '</ul>' +
+            '<div class="plan-foot">' + files + '</div>' +
+          '</article>';
+        }).join("");
+      }
+
+      planFiltersEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button[data-phase]");
+        if (!btn) return;
+        planFiltersEl.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        planState.phase = btn.getAttribute("data-phase");
+        renderPlan();
+      });
+
+      planStatusFiltersEl.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button[data-pstatus]");
+        if (!btn) return;
+        planStatusFiltersEl.querySelectorAll(".filter-btn").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        planState.pstatus = btn.getAttribute("data-pstatus");
+        renderPlan();
+      });
+
+      renderPlan();
+
+      /* ================= SCROLL SPY FOR NAV ================= */
+      const navLinks = Array.prototype.slice.call(document.querySelectorAll(".nav-links a"));
+      const sections = navLinks.map(function (a) {
+        return document.querySelector(a.getAttribute("href"));
+      }).filter(Boolean);
+
+      if ("IntersectionObserver" in window && sections.length > 0) {
+        const observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              const id = "#" + entry.target.id;
+              navLinks.forEach(function (a) {
+                a.classList.toggle("active", a.getAttribute("href") === id);
+              });
+            }
+          });
+        }, { rootMargin: "-20% 0px -65% 0px", threshold: 0.01 });
+
+        sections.forEach(function (sec) { observer.observe(sec); });
+      }
+    })();
+  </script>
+</body>
+</html>

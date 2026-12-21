@@ -4,7 +4,7 @@
  * IPv6, local names and port forwards. Moved here from Devices, System and
  * Home lab.
  */
-import { dnsSettings } from '../lib/dns.js';
+import { dnsSettings, dnsDirectorCard } from '../lib/dns.js';
 import { sqmSettings } from '../lib/sqm.js';
 import { wanSettings, apSettings, linkStatus, overlaps } from '../lib/interfaces.js';
 import { t, tr } from '../lib/i18n.js';
@@ -23,7 +23,7 @@ export default {
 	get title() { return t('nav_network'); },
 
 	async render(main, { page, advanced, switchMode }) {
-		await uci.load('network', 'dhcp', 'dnsproxy', 'firewall', 'alphawrt', 'sqm');
+		await uci.load('network', 'dhcp', 'dnsproxy', 'dnsdirector', 'firewall', 'alphawrt', 'sqm');
 		const ap = routerMode() == 'ap', bridge = routerMode() == 'bridge';
 		const ifaces = (await maybe('network.interface', 'dump')).interface || [];
 		const wan = page == 'wan', title = wan ? 'Internet (WAN)' : tr('Local network (LAN)', 'Rangkaian setempat (LAN)');
@@ -35,18 +35,12 @@ export default {
 		const basic = h('div', { class: 'interface-layout' }, config, linkStatus(live, wan, ap, bridge));
 		if (!wan && (!advanced || ap)) return main.append(basic);
 		if (wan) {
-			const pi = await maybe('alphawrt-pihole', 'status', {}, null);
-			const dnsCards = [ dnsSettings({ ap, bridge, live }) ];
-			if (pi?.available) {
-				dnsCards.push(card('shield', 'Pi-hole Ad-Blocking',
-					pi.enabled && pi.running ? badge('ok', pi.blocking == 'disabled' ? tr('Paused', 'Dijeda') : tr('Blocking', 'Menyekat')) : badge('off', tr('Off', 'Mati')),
-					h('p', { class: 'text-sm opacity-80' }, tr('Manage Pi-hole Hagezi blocklists, 24h query analytics, and temporary pause controls.',
-						'Urus senarai sekat Pi-hole Hagezi, statistik 24 jam dan jeda sementara.')),
-					[ tr('Open Pi-hole', 'Buka Pi-hole'), '#/pihole' ]));
-			}
+			const dirCard = !ap && !bridge && dnsDirectorCard();
+			if (dirCard) dirCard.classList.add('full-span');
+			const dnsCards = [ dirCard, dnsSettings({ ap, bridge, live }) ].filter(Boolean);
 			const groups = [
 				[ tr('Connection', 'Sambungan'), basic ],
-				[ tr('DNS & Ad-Block', 'DNS & Sekatan'), ...dnsCards ]
+				[ tr('DNS & Director', 'DNS & Pengarah'), ...dnsCards ]
 			];
 			if (advanced && !ap && !bridge) {
 				const flood = await maybe('alphawrt-synproxy', 'status', {}, null);

@@ -36,7 +36,7 @@ Pemantau Trafik masa nyata,
 
 00:00:40.890 --> 00:00:44.110
 SQM anti-bufferbloat,
-sekatan iklan Pi-hole,
+DNS Director & sekatan iklan DNS,
 
 00:00:44.460 --> 00:00:46.750
 diagnostik, dan WireGuard VPN.

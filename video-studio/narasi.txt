@@ -6,6 +6,6 @@ Dibina atas OpenWrt bersih dengan perlindungan memori pintar, serta profil ISP M
 
 Antara muka moden yang mesra pengguna seperti TP-Link dan ASUS — kemas, pantas, dan mudah difahami.
 
-Untuk kuasa tambahan, nikmati Peta Rangkaian, Pemantau Trafik masa nyata, SQM anti-bufferbloat, sekatan iklan Pi-hole, diagnostik, dan WireGuard VPN.
+Untuk kuasa tambahan, nikmati Peta Rangkaian, Pemantau Trafik masa nyata, SQM anti-bufferbloat, DNS Director dan sekatan iklan DNS, diagnostik, dan WireGuard VPN.
 
 Sedia dalam beberapa minit melalui Quick Setup. Layari ideaskuching dot org, slash, ideas WRT hari ini.

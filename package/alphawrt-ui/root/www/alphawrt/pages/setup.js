@@ -1,12 +1,4 @@
-/*
- * Manual Quick Setup follows the cable chosen by the user.
- * Port of luci-app-alphawrt's alphawrt/quicksetup.js: the same uci writes,
- * the password and fibre identity applied at their own steps (Finish saves
- * the identity if that step's button wasn't used), the rest staged and
- * applied at the end with rollback. If the computer's connection
- * moves with the new mode, the box undoes the change and the page offers to
- * apply without the check and names the address to open, as LuCI did.
- */
+/* Manual Quick Setup */
 import { h, icon, rows, field, toggle, choice, modal, busy, toast } from '../lib/ui.js';
 import { t, tr } from '../lib/i18n.js';
 import { routerMode, call, factorySession, maybe, uci, list } from '../lib/rpc.js';
@@ -18,21 +10,14 @@ import { addressFields, providerHint, providerOptions, protocol, readStaticWan, 
 import line from '../lib/line.js';
 
 const IDENTITY = [ 'serial', 'password', 'equipment_id', 'hardware_version', 'software_version_0', 'software_version_1', 'omcc_version', 'traffic_management_option' ];
-/* fields an ONT-model preset fills; serial and PLOAM password always come from the user */
 const ONT_FIELDS = [ 'equipment_id', 'hardware_version', 'software_version_0', 'software_version_1', 'traffic_management_option' ];
-/* the board's LAN ports, read from its devices at load (the SK-G7220 Black has lan1-lan5) */
 let LAN_PORTS = [ 'lan1', 'lan2', 'lan3', 'lan4' ];
 const PORT_LABEL = p => [ p, p.replace(/^lan/, 'LAN ') ];
 let PORTS = LAN_PORTS.map(PORT_LABEL);
-/* combo mode can give this port to the ISP's IPTV box (br-iptv), as stock does for Unifi */
 const IPTV_PORT = 'lan4';
-/* the modes where this box dials the Internet over the fibre */
 const routed = () => d.mode == 'combo' || d.mode == 'halfbridge';
-/* boards with a WAN port on the fibre's SerDes: Router only uses that port, after a restart */
 const wanPort = () => d.mode == 'router' && wanSwitch.supported;
-/* the countries in wireless-regdb, which sets the channels and power Wi-Fi may use */
 const COUNTRIES = 'AD AE AF AI AL AM AR AS AT AU AW AZ BA BB BD BE BF BG BH BL BM BN BO BR BS BT BW BY BZ CA CF CH CI CL CN CO CR CU CX CY CZ DE DK DM DO DZ EC EE EG ES ET FI FM FO FR GB GD GE GF GH GI GL GP GR GT GU GY HK HN HR HT HU ID IE IL IM IN IR IS IT JM JO JP KE KH KN KP KR KW KY KZ LB LC LI LK LS LT LU LV MA MC MD ME MF MH MK MN MO MP MQ MR MT MU MV MW MX MY NA NG NI NL NO NP NZ OM PA PE PF PG PH PK PL PM PR PT PW PY QA RE RO RS RU RW SA SE SG SI SK SM SN SR SV SX SY TC TD TG TH TN TR TT TW TZ UA UG US UY UZ VA VC VE VI VN VU WF WS YE YT ZA ZW'.split(' ');
-/* where 5 GHz can't reach 160 MHz, and auto channel then fails: widest it can use, from the same list */
 const MAX80 = 'BD BH BO BZ CU NG PK'.split(' '), MAX40 = 'CF GU KP SV WS'.split(' ');
 const fitWidth = (mode, c) => {
 	const max = MAX40.includes(c) ? 40 : MAX80.includes(c) ? 80 : 320, [ , gen, w ] = /^([A-Z]+)(\d+)$/.exec(mode || '') || [];
@@ -57,11 +42,6 @@ function normalizeSerial(v) {
 	return /^[A-Za-z0-9]{4}[0-9A-Fa-f]{8}$/.test(v) ? v.toUpperCase() : v;
 }
 
-/* A preset with stock_prefill (Converge) fills the GPON serial and the Internet VLAN from the
- * stock firmware's romfile, when it is still in the other bank (rpcd stock_identity and
- * stock_wan). Only the serial is taken from stock_identity, not the OMCI identity it reports
- * for TM's units. The serial only when empty; the VLAN replaces the preset's default, except
- * in Router only, where the provider's box handles it. Returns what it filled. */
 export function stockPrefill(d, id, wan) {
 	const got = [], serial = normalizeSerial(id?.serial || '');
 	if (!d.serial && /^[A-Z0-9]{4}[0-9A-F]{8}$/.test(serial)) { d.serial = serial; got.push('serial number'); }
@@ -78,14 +58,14 @@ async function prefillFromStock() {
 }
 
 let wanSwitch = {};
-let d, presets, onts, phStatus, phPresets, first, noPassword, lowMem, cur, err, fibre, root;
+let d, presets, onts, first, noPassword, cur, err, fibre, root;
 
 const preset = () => presets.find(p => p.id == d.isp);
 /* bridge mode: the main router's address next to the box's 192.168.100.1 (issues/0008) */
 const gwError = v => /^192\.168\.100\.(\d{1,3})$/.test(v) && +v.split('.')[3] > 1 && +v.split('.')[3] < 255 ? null
 	: tr('Enter an IP from 192.168.100.2 to 192.168.100.254.', 'Masukkan IP antara 192.168.100.2 hingga 192.168.100.254.');
 /* bridge mode with the box's Wi-Fi kept on: its devices reach the internet through the router (issues/0033) */
-const wifiPath = () => d.mode == 'bridge' && hasWireless() && d.wifi_keep && !!d.pihole_gw && !gwError(d.pihole_gw);
+const wifiPath = () => d.mode == 'bridge' && hasWireless() && d.wifi_keep && !!d.bridge_gw && !gwError(d.bridge_gw);
 
 /* Bind inputs to the draft. Repaint only when a choice affects other fields. */
 function refresh(key) {
@@ -147,7 +127,6 @@ function manualWifi() {
 	}
 	return editor;
 }
-const withPi = () => !!phStatus && d.pihole;
 
 /* Keep separate WAN drafts so a fibre VLAN never follows the user to Ethernet. */
 function cable(kind, label, description) {
@@ -188,21 +167,6 @@ function provider() {
 	});
 }
 
-function piFields() {
-	if (!phStatus) return null;
-	const options = phPresets.length ? phPresets.map(p => [ p.id, p.name ]) : [ [ 'multi', 'Normal' ], [ 'light', 'Light' ], [ 'pro', 'Pro' ] ];
-	return [
-		sw(tr('Block ads with Pi-hole', 'Sekat iklan dengan Pi-hole'), 'pihole',
-			lowMem ? tr('Memory is limited on this device.', 'Memori peranti ini terhad.') : null),
-		withPi() && [
-			pick(tr('Blocklist', 'Senarai sekatan'), 'pihole_preset', options),
-			sw(tr('Block phishing and malware sites', 'Sekat laman pancingan data dan perisian hasad'), 'pihole_tif', null, null),
-			!phStatus.password_set && text(tr('Pi-hole admin password', 'Kata laluan pentadbir Pi-hole'), 'pihole_pw', { password: true, autocomplete: 'new-password',
-				hint: d.root_password ? tr('Leave blank to use the new router password.', 'Kosongkan untuk menggunakan kata laluan baharu router.') : minPassword() }),
-			isBridge() && hint(tr('Set your other router’s DNS to 192.168.100.1.', 'Tetapkan DNS router luaran kepada 192.168.100.1.'))
-		]
-	];
-}
 const minPassword = () => tr('At least 8 characters.', 'Sekurang-kurangnya 8 aksara.');
 const STEPS = {
 	password: {
@@ -357,9 +321,9 @@ const STEPS = {
 		}
 	},
 	wifi: {
-		rail: () => hasWireless() ? 'Wi-Fi' : 'DNS',
-		skip: () => !hasWireless() && !phStatus,
-		title: () => hasWireless() ? tr('Wi-Fi settings', 'Tetapan Wi-Fi') : tr('DNS settings', 'Tetapan DNS'),
+		rail: () => 'Wi-Fi',
+		skip: () => !hasWireless(),
+		title: () => tr('Wi-Fi settings', 'Tetapan Wi-Fi'),
 		body() {
 			const { shared, note, activeNetworks } = d.wifi;
 			const fields = activeNetworks().map(n => n.el);
@@ -372,16 +336,13 @@ const STEPS = {
 					pick(tr('Country', 'Negara'), 'country', COUNTRIES.map(c => [ c, countryName(c) ]).sort((a, b) => a[1].localeCompare(b[1])), () => {}),
 					d.country != d.country_saved && hint(tr('Changing region resets channels to automatic. Wi-Fi may take two minutes to restart.', 'Pertukaran wilayah menetapkan saluran automatik. Wi-Fi mungkin mengambil masa dua minit untuk kembali.')),
 					d.country == 'MY' && sw(tr('Malaysia time (UTC+8)', 'Waktu Malaysia (UTC+8)'), 'tz', null, null)),
-				piFields(),
-				isBridge() && (wifi || withPi()) && text(tr('External router IP', 'IP router luaran'), 'pihole_gw', { placeholder: '192.168.100.2',
-					hint: tr('Add this second WAN address to your router and allow forwarding.' , 'Tambah alamat WAN kedua ini pada router luaran dan benarkan pemajuan trafik.') +
-						(withPi() ? '' : tr(' Leave blank for local Wi-Fi only.', ' Kosongkan untuk Wi-Fi setempat sahaja.')) })
+				isBridge() && wifi && text(tr('External router IP', 'IP router luaran'), 'bridge_gw', { placeholder: '192.168.100.2',
+					hint: tr('Add this second WAN address to your router and allow forwarding. Leave blank for local Wi-Fi only.',
+						'Tambah alamat WAN kedua ini pada router luaran dan benarkan pemajuan trafik. Kosongkan untuk Wi-Fi setempat sahaja.') })
 			];
 		},
 		check() {
-			if (withPi() && !phStatus.password_set && (d.pihole_pw || d.root_password).length < 8)
-				return tr('Use at least 8 characters for Pi-hole.', 'Gunakan sekurang-kurangnya 8 aksara untuk Pi-hole.');
-			if (isBridge() && (withPi() || d.wifi_keep && d.pihole_gw) && gwError(d.pihole_gw)) return gwError(d.pihole_gw);
+			if (isBridge() && d.wifi_keep && d.bridge_gw && gwError(d.bridge_gw)) return gwError(d.bridge_gw);
 			if (!hasWireless() || !keepsWifi()) return;
 			try { d.wifi.validateNames(); } catch (e) { return e.message; }
 			for (const n of d.wifi.activeNetworks()) {
@@ -428,7 +389,7 @@ const STEPS = {
 						? d.wifi.activeNetworks().map(n => (d.wifi.sharing() ? 'Smart Connect · ' + d.wifi.bands : bandLabel(n.b)) + ' · ' + n.name.input.value)
 						: [ hasWireless() && tr('Off', 'Dimatikan') ]),
 						isBridge() && d.wifi_keep && !wifiPath() && tr('Local network only', 'Rangkaian setempat sahaja'),
-						hasWireless() && countryName(d.country), phStatus && (withPi() ? 'Pi-hole' : tr('Standard DNS', 'DNS biasa')))),
+						hasWireless() && countryName(d.country))),
 				!hasWireless() && d.country == 'MY' && sw(tr('Malaysia time (UTC+8)', 'Waktu Malaysia (UTC+8)'), 'tz', null, null),
 				!isEthernet() && !saved() && note('alert-warning', 'warn', tr('Keep the fibre unplugged until setup finishes. The GPON identity will be saved permanently.', 'Biarkan kabel gentian tercabut sehingga selesai. Identiti GPON akan disimpan secara kekal.')),
 				wanSwitch.supported && (wanPort() || wanSwitch.mode != 'fibre') && hint(tr('The router will restart.', 'Router akan dimulakan semula.')),
@@ -501,21 +462,16 @@ function networkOps() {
 	const devices = uci.sections('network', 'device'), has = s => !!uci.get('network', s);
 	const setOrAdd = (config, section, type, values) => ops.push(uci.get(config, section) ? [ 'set', config, section, values ] : [ 'add', config, type, values, section ]);
 
-	/* an earlier bridge mode: the pon0 bridge and the interfaces on it. Reused in
-	 * bridge mode (removing and re-adding the same names in one save isn't safe),
-	 * removed otherwise. */
 	const br = devices.find(s => s.type == 'bridge' && s.name != 'br-iptv' && list(s.ports).some(p => /^pon\d/.test(p)));
 	if (d.mode != 'bridge') {
 		if (br) for (const i of uci.sections('network', 'interface').filter(i => i.device == br.name)) ops.push([ 'remove', 'network', i['.name'] ]);
 		if (br) ops.push([ 'remove', 'network', br['.name'] ]);
 		for (const z of uci.sections('firewall', 'zone').filter(z => z.name == 'gnmgmt')) ops.push([ 'remove', 'firewall', z['.name'] ]);
 	}
-	/* Wi-Fi to the router in bridge mode: lan -> gnmgmt, NATed to 192.168.100.1 (MSS clamp: 30-alphawrt-bridge) */
 	const fwd = uci.sections('firewall', 'forwarding').filter(f => f.src == 'lan' && f.dest == 'gnmgmt');
 	if (wifiPath() && !fwd.length) ops.push([ 'add', 'firewall', 'forwarding', { src: 'lan', dest: 'gnmgmt' } ]);
 	if (!wifiPath()) for (const f of fwd) ops.push([ 'remove', 'firewall', f['.name'] ]);
 
-	/* combo mode's IPTV port, with no address on the box (no IPv6 link-local either) */
 	const tv = devices.find(s => s.name == 'br-iptv');
 	if (iptv) {
 		const v = { type: 'bridge', name: 'br-iptv', ports: [ IPTV_PORT, `pon0.${iptv}` ], ipv6: '0' };
@@ -527,27 +483,19 @@ function networkOps() {
 		if (tv) ops.push([ 'remove', 'network', tv['.name'] ]);
 	}
 
-	/* LAN bridge: every port except the one this mode takes */
 	const lanBr = devices.find(s => s.name == 'br-lan');
-	/* bridge_empty: on a one-port box (GN630E) the bridge keeps its addresses with
-	 * no port left, so the router side still reaches this box at 192.168.100.1 */
 	if (lanBr) {
 		const ports = LAN_PORTS.filter(p => !(iptv && p == IPTV_PORT) && (d.mode == 'combo' || wanPort() || p != d.port));
-		/* uci.set refuses an empty list: no port left is an unset */
 		ops.push([ 'set', 'network', lanBr['.name'], ports.length ? { ports, bridge_empty: '1' } : { bridge_empty: '1' } ]);
 		if (!ports.length) ops.push([ 'unset', 'network', lanBr['.name'], 'ports' ]);
 	}
 
 	if (d.mode == 'bridge') {
-		/* trunk: pon0 itself passes every ISP VLAN tagged; else only the Internet VLAN, untagged */
 		const bv = { type: 'bridge', name: 'br-wan', ports: [ d.port, vlan && !d.trunk ? `pon0.${vlan}` : 'pon0' ] };
 		ops.push(br ? [ 'set', 'network', br['.name'], bv ] : [ 'add', 'network', 'device', bv, 'br_wan' ]);
 		setOrAdd('network', 'ontbridge', 'interface', { proto: 'none', device: 'br-wan' });
-		/* reachable from the router's side, like an ISP ONT: 192.168.100.1 */
 		setOrAdd('network', 'gnmgmt', 'interface', { proto: 'static', device: 'br-wan', ipaddr: '192.168.100.1', netmask: '255.255.255.0',
-			...((withPi() || wifiPath()) && d.pihole_gw ? { gateway: d.pihole_gw } : {}),
-			/* the router answers the Wi-Fi devices' names, as an ISP's DNS would */
-			...(wifiPath() ? { dns: [ d.pihole_gw ] } : {}) });
+			...(wifiPath() && d.bridge_gw ? { gateway: d.bridge_gw, dns: [ d.bridge_gw ] } : {}) });
 		if (!wifiPath() && uci.get('network', 'gnmgmt', 'dns')) ops.push([ 'unset', 'network', 'gnmgmt', 'dns' ]);
 		const zone = uci.sections('firewall', 'zone').find(z => z.name == 'gnmgmt'), zv = { name: 'gnmgmt', network: [ 'gnmgmt' ], input: 'ACCEPT', output: 'ACCEPT', forward: 'REJECT', masq: wifiPath() ? '1' : '0' };
 		ops.push(zone ? [ 'set', 'firewall', zone['.name'], zv ] : [ 'add', 'firewall', 'zone', zv ]);
@@ -557,8 +505,6 @@ function networkOps() {
 	}
 
 	const wv = { device: (wanPort() ? 'wan' : d.mode == 'router' ? d.port : 'pon0') + (vlan ? `.${vlan}` : ''), proto: d.proto || 'dhcp' };
-	/* IPv6 from the wan6 DHCPv6 client for every protocol; PPPoE adds IPv6CP
-	 * only (ipv6=1): its auto wan_6 gets no IPv6 on Unifi (issue 0035) */
 	if (d.proto == 'pppoe') Object.assign(wv, { username: d.username, password: d.ppp_password, ipv6: '1' });
 	if (d.proto == 'static') Object.assign(wv, d.static);
 	else if (uci.get('network', 'wan', 'proto') == 'static')
@@ -569,14 +515,9 @@ function networkOps() {
 		for (const o of [ 'username', 'password', 'ipv6' ]) ops.push([ 'unset', 'network', 'wan', o ]);
 	setOrAdd('network', 'wan6', 'interface', { proto: 'dhcpv6', device: '@wan' });
 	ops.push([ 'unset', 'network', 'wan6', 'disabled' ]);
-	/* IPv6 is back on: AAAA answers again (the Network page's IPv6 card filters them when off) */
 	const dm = uci.get('dhcp', '@dnsmasq[0]');
 	if (dm?.filter_aaaa) ops.push([ 'unset', 'dhcp', dm['.name'], 'filter_aaaa' ]);
 
-	/* half-bridge: the router's port. 32-alphawrt-halfbridge gives it the PPPoE
-	 * address over DHCP and SNATs the box's own traffic, so the wan zone's
-	 * masquerade is off. IPv6: a /64 on the port, and odhcpd delegates what is
-	 * left of the provider's prefix to the router (DHCPv6-PD). */
 	const hbZone = uci.sections('firewall', 'zone').find(z => z.name == 'halfbridge'), wanZone = uci.sections('firewall', 'zone').find(z => z.name == 'wan');
 	const hbRules = [ ...uci.sections('firewall', 'forwarding').filter(f => f.src == 'halfbridge' && f.dest == 'wan'),
 		...uci.sections('firewall', 'rule').filter(r => r.src == 'wan' && r.dest == 'halfbridge') ];
@@ -587,13 +528,9 @@ function networkOps() {
 		ops.push(hbZone ? [ 'set', 'firewall', hbZone['.name'], zv ] : [ 'add', 'firewall', 'zone', zv ]);
 		if (!hbRules.length) {
 			ops.push([ 'add', 'firewall', 'forwarding', { src: 'halfbridge', dest: 'wan' } ]);
-			/* the router is the firewall for its address and prefix */
 			ops.push([ 'add', 'firewall', 'rule', { name: 'Allow-Halfbridge-Router', src: 'wan', dest: 'halfbridge', target: 'ACCEPT' } ]);
 		}
 		if (wanZone) ops.push([ 'set', 'firewall', wanZone['.name'], { masq: '0' } ]);
-		/* one port: nothing is on the LAN bridge, and an ISP /64 (TIME) would
-		 * go to it, not to the router. Limit: on boxes with more ports a /64
-		 * stays on the LAN; a /56 or bigger serves both. */
 		if (LAN_PORTS.length == 1 && has('lan')) ops.push([ 'set', 'network', 'lan', { ip6class: [ 'local' ] } ]);
 	}
 	else {
@@ -641,13 +578,6 @@ function allOps() {
 		ops.push([ 'set', 'wireless', r['.name'], { country: d.country, ...(d.country != d.country_saved && { channel: 'auto', htmode: fitWidth(r.htmode, d.country) }) } ]);
 	const sys = uci.sections('system', 'system')[0];
 	if (d.tz && d.country == 'MY' && sys) ops.push([ 'set', 'system', sys['.name'], { zonename: 'Asia/Kuala_Lumpur', timezone: '<+08>-8' } ]);
-	if (phStatus && uci.get('pihole', 'main')) {
-		ops.push([ 'set', 'pihole', 'main', {
-			enabled: withPi() ? '1' : '0',
-			preset: d.pihole_preset || 'multi',
-			tif: d.pihole_tif ? '1' : '0'
-		} ]);
-	}
 	ops.push([ 'set', 'alphawrt', 'setup', { isp: d.isp || '', mode: d.mode, port: wanPort() ? '' : d.port || '', done: '1' } ]);
 	return ops;
 }
@@ -690,15 +620,6 @@ async function finish() {
 		if (!again) return draw();
 		ok = await save(ops, { rollback: false, what: tr('Applying settings', 'Menggunakan tetapan') }).catch(e => { toast('bad', e.message); return null; });
 		if (ok == null) return;
-	}
-	if (phStatus) {
-		const pw = withPi() && !phStatus.password_set ? d.pihole_pw || d.root_password || undefined : undefined;
-		await call('alphawrt-pihole', 'set', {
-			enabled: withPi(),
-			preset: d.pihole_preset || 'multi',
-			tif: !!d.pihole_tif,
-			password: pw
-		}).catch(e => console.warn('Pi-hole setup error:', e));
 	}
 	/* the driver picks fibre or the WAN port at boot; Router only always restarts */
 	const want = d.mode == 'router' ? 'ethernet' : 'fibre';
@@ -784,23 +705,19 @@ export default {
 	get title() { return tr('Manual setup', 'Persediaan manual'); },
 
 	async render(main, { switchMode }) {
-		const [ pr, phSt, phPr, ws ] = await Promise.all([
+		const [ pr, ws ] = await Promise.all([
 			maybe('alphawrt', 'presets'),
-			maybe('alphawrt-pihole', 'status', {}, null),
-			maybe('alphawrt-pihole', 'presets', {}, { presets: [] }),
 			maybe('alphawrt', 'wan_mode'),
 			maybe('luci-rpc', 'getNetworkDevices').then(devs => {
 				const lan = Object.keys(devs || {}).filter(n => /^lan\d+$/.test(n)).sort((a, b) => a.slice(3) - b.slice(3));
 				if (lan.length) LAN_PORTS = lan;
 				PORTS = LAN_PORTS.map(PORT_LABEL);
 			}),
-			uci.load('alphawrt', 'dhcp', 'firewall', 'network', 'omci', 'xpon', 'system', 'wireless', 'pihole', 'dnsproxy')
+			uci.load('alphawrt', 'dhcp', 'firewall', 'network', 'omci', 'xpon', 'system', 'wireless', 'dnsproxy')
 		]);
 		wanSwitch = ws;
 		presets = pr.presets || [];
 		onts = pr.onts || [];
-		phStatus = phSt && Object.keys(phSt).length ? phSt : null;
-		phPresets = phPr.presets || [];
 		first = uci.get('alphawrt', 'setup', 'done') != '1';
 		/* an empty-password login only works while root has no password */
 		noPassword = await factorySession();
@@ -812,10 +729,6 @@ export default {
 		d.wifi = manualWifi();
 		d.dns = dnsSettings({ compact: true });
 		d.logins = new Map();
-		const piholeOn = uci.get('pihole', 'main', 'enabled') == '1';
-		/* Pi-hole's lists take tens of MB: on a small box (the GN630E: 188 MB for
-		 * Linux) it is offered, not turned on by default */
-		lowMem = ((await maybe('system', 'info', {}, null))?.memory?.total || Infinity) < 300e6;
 		Object.assign(d, {
 			isp: uci.get('alphawrt', 'setup', 'isp') || '', mode, port: /^lan/.test(port) ? port : 'lan1',
 			proto: uci.get('network', 'wan', 'proto') || 'dhcp', vlan: m?.[2] || '',
@@ -823,11 +736,7 @@ export default {
 			country_saved: wifiRadios().find(r => r.country && r.country != '00')?.country,
 			country: wifiRadios().find(r => r.country && r.country != '00')?.country || 'MY',
 			wifi_keep: mode == 'bridge' && d.wifi.networks.some(({ b }) => b.disabled != '1' && uci.get('wireless', b.device, 'disabled') != '1'), tz: true, pw1: '', pw2: '', root_password: '',
-			pihole: piholeOn,
-			pihole_preset: uci.get('pihole', 'main', 'preset') || 'multi',
-			pihole_tif: uci.get('pihole', 'main', 'tif') == '1',
-			pihole_pw: '',
-			pihole_gw: uci.get('network', 'gnmgmt', 'gateway') || ''
+			bridge_gw: uci.get('network', 'gnmgmt', 'gateway') || ''
 		});
 		/* the VLAN is on the WAN device (combo/router) or on the bridge's pon0 port (bridge) */
 		for (const s of uci.sections('network', 'device'))

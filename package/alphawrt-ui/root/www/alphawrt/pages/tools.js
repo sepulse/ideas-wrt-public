@@ -1,8 +1,9 @@
 /*
  * Monitor & Tools (Asuswrt-Merlin inspired):
- *  1. Real-time Traffic Monitor (SVG RX/TX chart + interface counters)
- *  2. Network Diagnostics (Ping, Traceroute, NSLookup) & Wake-on-LAN
- *  3. Live System Log viewer with search & quick topic filters
+ *  1. Real-time Traffic Monitor (60s live) + 24h WAN Traffic History
+ *  2. Active Connections (Netstat / conntrack) & Routing / ARP Tables
+ *  3. Network Diagnostics (Ping, Traceroute, NSLookup) & Wake-on-LAN
+ *  4. Live System Log viewer with search & quick topic filters
  */
 import { h, icon, badge, card, sections, field, choice, toast } from '../lib/ui.js';
 import { call, maybe, uci } from '../lib/rpc.js';
@@ -19,18 +20,22 @@ export default {
 		main.append(h('h1', {}, this.title));
 
 		const traffic = this.trafficCard(signal);
+		const hist = this.historyCard();
+		const conn = this.connectionsCard();
+		const routes = this.routesCard();
 		const diag = this.diagnosticsCard();
 		const wol = await this.wolCard();
 		const syslog = this.syslogCard();
 
 		main.append(sections(this.title, [
-			[ tr('Traffic Monitor', 'Pemantau Trafik'), traffic.el ],
-			[ tr('Diagnostics & WoL', 'Diagnostik & WoL'), diag, wol ],
+			[ tr('Traffic', 'Trafik'), traffic.el, hist.el ],
+			[ t('tools_conn'), conn.el ],
+			[ t('tools_routes'), routes.el ],
+			[ tr('Diagnostics', 'Diagnostik'), diag, wol ],
 			[ tr('System Log', 'Log Sistem'), syslog.el ]
 		]));
 
-		await traffic.tick();
-		await syslog.load();
+		await Promise.all([ traffic.tick(), hist.load(), conn.load(), routes.load(), syslog.load() ]);
 		// Immediate 1 s second sample so live RX/TX speed & chart draw right away
 		const warm = setTimeout(() => { if (main.isConnected) traffic.tick().catch(() => {}); }, 1000);
 		const fast = setInterval(() => {
@@ -123,6 +128,100 @@ export default {
 		};
 
 		return { el, tick };
+	},
+
+	historyCard() {
+		const mEl = h('div', { class: 'grid grid-cols-2 lg:grid-cols-4 gap-3' }), cEl = h('div', { class: 'traffic-chart' });
+		const sp = h('span', { class: 'badge badge-soft badge-neutral text-xs' }, '—');
+		const pill = (l, v, c = '') => h('div', { class: 'stat-pill' }, h('div', { class: 'text-xs opacity-70' }, l), h('div', { class: `text-base font-bold tabular-nums ${c}` }, v));
+
+		const load = async () => {
+			const r = await maybe('ideas.tools', 'traffic_history', {}, null), pts = r?.points || [];
+			const mins = Math.round(pts.length * (r?.interval_s || 60) / 60);
+			sp.textContent = mins >= 60 ? `${(mins / 60).toFixed(1)} h` : `${mins} min`;
+			if (pts.length < 2) {
+				mEl.replaceChildren();
+				return cEl.replaceChildren(h('p', { class: 'text-xs opacity-70 p-3' }, tr('Collecting 24h WAN history (1/min in RAM)…', 'Mengumpul sejarah WAN 24j (1/min dalam RAM)…')));
+			}
+			const rx = pts.map(p => +p.rx_bps || 0), tx = pts.map(p => +p.tx_bps || 0);
+			const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+			mEl.replaceChildren(
+				pill(tr('Peak RX', 'Puncak RX'), fmtRate(Math.max(...rx)), 'text-primary'),
+				pill(tr('Peak TX', 'Puncak TX'), fmtRate(Math.max(...tx)), 'text-warning'),
+				pill(tr('Avg RX', 'Purata RX'), fmtRate(avg(rx))),
+				pill(tr('Avg TX', 'Purata TX'), fmtRate(avg(tx))));
+			cEl.replaceChildren(sparklineSvg(rx, tx, { height: 110 }));
+		};
+
+		const el = card('clock', t('tools_hist24'),
+			h('div', { class: 'flex items-center gap-2' }, sp, h('button', { type: 'button', class: 'btn btn-ghost btn-xs', onclick: load }, icon('restart', 'size-3.5'))),
+			h('div', { class: 'space-y-3' }, mEl, cEl));
+		el.classList.add('full-span');
+		return { el, load };
+	},
+
+	connectionsCard() {
+		let flows = [], pf = '';
+		const q = h('input', { type: 'search', class: 'input input-sm flex-1 min-w-40', placeholder: tr('Filter IP, port, proto…', 'Tapis IP, port, protokol…') });
+		const tot = h('span', { class: 'badge badge-soft badge-neutral text-xs' }, '0');
+		const tblEl = h('div', { class: 'overflow-x-auto' });
+
+		const draw = () => {
+			const s = q.value.trim().toLowerCase();
+			const rows = flows.filter(f => (!pf || String(f.proto || '').toLowerCase() == pf) &&
+				(!s || [ f.proto, f.state, f.src, f.sport, f.dst, f.dport ].join(' ').toLowerCase().includes(s)));
+			if (!rows.length) return tblEl.replaceChildren(h('p', { class: 'text-sm opacity-70 py-3' }, tr('No matching connections.', 'Tiada sambungan sepadan.')));
+			tblEl.replaceChildren(h('table', { class: 'data-tbl' },
+				h('thead', {}, h('tr', {}, h('th', {}, 'Proto'), h('th', {}, tr('Source', 'Sumber')), h('th', {}, tr('Destination', 'Destinasi')),
+					h('th', { class: 'hidden sm:table-cell' }, tr('State', 'Status')), h('th', { class: 'text-right' }, tr('Traffic', 'Trafik')))),
+				h('tbody', {}, rows.map(f => h('tr', {},
+					h('td', { class: 'font-mono text-xs uppercase' }, f.proto || '—'),
+					h('td', { class: 'font-mono text-xs' }, f.sport ? `${f.src}:${f.sport}` : f.src || '—'),
+					h('td', { class: 'font-mono text-xs' }, f.dport ? `${f.dst}:${f.dport}` : f.dst || '—'),
+					h('td', { class: 'text-xs opacity-75 hidden sm:table-cell' }, f.state || '—'),
+					h('td', { class: 'text-right tabular-nums text-xs whitespace-nowrap' }, fmtBytes(f.bytes)))))));
+		};
+
+		const load = async () => {
+			const r = await maybe('ideas.tools', 'connections', { limit: 50 }, null);
+			flows = r?.flows || [];
+			tot.textContent = String(r?.total ?? flows.length);
+			draw();
+		};
+		q.oninput = draw;
+
+		const chips = h('div', { class: 'chip-row' }, [ '', 'tcp', 'udp', 'icmp' ].map(id =>
+			h('button', { type: 'button', class: 'btn btn-xs btn-ghost border border-base-300', onclick: () => { pf = id; draw(); } }, id ? id.toUpperCase() : tr('All', 'Semua'))));
+		const el = card('activity', tr('Active Connections (Netstat)', 'Sambungan Aktif (Netstat)'), tot,
+			h('div', { class: 'space-y-3' },
+				h('div', { class: 'flex flex-wrap gap-2 items-center' }, q,
+					h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: load }, icon('restart', 'size-4'), tr('Refresh', 'Muat semula'))),
+				chips, tblEl));
+		el.classList.add('full-span');
+		return { el, load };
+	},
+
+	routesCard() {
+		const body = h('div', { class: 'space-y-4' });
+		const tbl = (cols, rows) => !rows.length ? h('p', { class: 'text-xs opacity-70' }, '—')
+			: h('div', { class: 'overflow-x-auto' }, h('table', { class: 'data-tbl' },
+				h('thead', {}, h('tr', {}, cols.map(c => h('th', {}, c)))),
+				h('tbody', {}, rows.map(r => h('tr', {}, r.map(v => h('td', { class: 'font-mono text-xs' }, v || '—')))))));
+
+		const load = async () => {
+			const r = await maybe('ideas.tools', 'routes', {}, null);
+			const r4 = r?.routes4 || [], r6 = r?.routes6 || [], nb = r?.neigh || [];
+			const rCols = [ tr('Destination', 'Destinasi'), 'Gateway', tr('Interface', 'Antara muka'), tr('Metric', 'Metrik') ];
+			body.replaceChildren(
+				h('div', {}, h('h3', { class: 'text-sm font-semibold mb-2' }, 'IPv4'), tbl(rCols, r4.map(x => [ x.dst, x.gw, x.dev, x.metric ]))),
+				r6.length > 0 && h('details', { class: 'manual-more' }, h('summary', {}, `IPv6 (${r6.length})`, icon('chevron', 'size-4')), tbl(rCols, r6.map(x => [ x.dst, x.gw, x.dev, x.metric ]))),
+				h('div', {}, h('h3', { class: 'text-sm font-semibold mb-2' }, `ARP / Neighbor (${nb.length})`), tbl([ 'IP', 'MAC', tr('Interface', 'Antara muka'), tr('State', 'Status') ], nb.map(x => [ x.ip, x.mac, x.dev, x.state ]))));
+		};
+
+		const el = card('globe', tr('Routing & ARP Table', 'Jadual Penghalaan & ARP'),
+			h('button', { type: 'button', class: 'btn btn-primary btn-xs', onclick: load }, icon('restart', 'size-3.5'), tr('Refresh', 'Muat semula')), body);
+		el.classList.add('full-span');
+		return { el, load };
 	},
 
 	diagnosticsCard() {

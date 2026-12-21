@@ -1,0 +1,15 @@
+#!/bin/sh
+# Register DNS Director as an fw4 script include and enable its init script
+# so firewall reloads and uci commits always reapply table inet alphawrt_dnsdir.
+
+uci -q get firewall.alphawrt_dnsdirector >/dev/null || {
+	uci set firewall.alphawrt_dnsdirector=include
+	uci set firewall.alphawrt_dnsdirector.type=script
+	uci set firewall.alphawrt_dnsdirector.path=/usr/share/alphawrt/dnsdirector.fw4
+	uci set firewall.alphawrt_dnsdirector.fw4_compatible=1
+	uci commit firewall
+}
+
+/etc/init.d/alphawrt-dnsdirector enable 2>/dev/null || true
+
+exit 0

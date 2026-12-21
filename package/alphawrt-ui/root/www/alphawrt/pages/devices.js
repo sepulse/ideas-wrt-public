@@ -2,10 +2,11 @@
  * Devices: smart icons, Wi-Fi signal strength bars, quick category filters,
  * one-click Pause/Block Internet, Static IP lease reservation, and Wake-on-LAN.
  */
-import { h, icon, badge, field, toggle, modal, toast, redraw, fmtTime } from '../lib/ui.js';
+import { h, icon, badge, field, choice, toggle, modal, toast, redraw, fmtTime } from '../lib/ui.js';
 import { call, maybe, uci, list } from '../lib/rpc.js';
 import { t, tr } from '../lib/i18n.js';
 import { save } from '../lib/apply.js';
+import { DIRECTOR_MODES, directorModeLabel, setClientDnsOps } from '../lib/dns.js';
 
 const BAND = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
 
@@ -30,7 +31,7 @@ export default {
 	get title() { return t('nav_devices'); },
 
 	async render(main, { advanced }) {
-		await uci.load('wireless', 'dhcp', 'alphawrt', 'firewall');
+		await uci.load('wireless', 'dhcp', 'alphawrt', 'firewall', 'dnsdirector');
 		const bridge = uci.get('alphawrt', 'setup', 'mode') == 'bridge';
 		const canBlock = !bridge && uci.get('dhcp', 'lan', 'ignore') != '1';
 		const head = h('h1', { class: 'text-2xl font-bold' }, t('nav_devices')), box = h('div');
@@ -83,7 +84,8 @@ export default {
 			for (const l of leases) rows.set(String(l.macaddr).toUpperCase(), { name: l.hostname, ip: l.ipaddr });
 			const blocked = new Set(list(uci.get('firewall', 'alphawrt_blocked', 'mac')).map(m => m.toUpperCase()));
 			for (const mac of [ ...Object.keys(wifi), ...blocked ]) if (!rows.has(mac)) rows.set(mac, { name: hints[mac.toLowerCase()]?.name || hints[mac]?.name, ip: (hints[mac]?.ipaddrs || [])[0] });
-			devices = [ ...rows ].map(([ mac, d ]) => ({ mac, ...d, name: named[mac]?.name || d.name, fixed: !!named[mac]?.ip, w: wifi[mac], blocked: blocked.has(mac) }))
+			const dnsMap = Object.fromEntries(uci.sections('dnsdirector', 'client').map(c => [ String(c.mac || '').toUpperCase(), c ]));
+			devices = [ ...rows ].map(([ mac, d ]) => ({ mac, ...d, name: named[mac]?.name || d.name, fixed: !!named[mac]?.ip, w: wifi[mac], blocked: blocked.has(mac), dnsRule: dnsMap[mac] }))
 				.sort((a, b) => !a.name - !b.name || (a.name || '').localeCompare(b.name || ''));
 			display();
 		};
@@ -125,6 +127,7 @@ export default {
 								h('span', { class: 'flex items-center gap-1.5 flex-wrap' },
 									h('span', { class: 'font-medium truncate' }, d.name || tr('Unnamed device', 'Peranti tanpa nama')),
 									d.fixed && h('span', { class: 'badge badge-soft badge-neutral badge-xs' }, tr('Static', 'Statik')),
+									d.dnsRule && h('span', { class: 'badge badge-soft badge-primary badge-xs' }, 'DNS: ' + directorModeLabel(d.dnsRule.mode).split(' (')[0]),
 									d.w?.guest && h('span', { class: 'badge badge-soft badge-warning badge-xs' }, tr('Guest', 'Tetamu')),
 									d.blocked && badge('bad', tr('Blocked', 'Disekat'))),
 								h('span', { class: 'flex items-center gap-2 text-xs opacity-70 truncate mt-0.5' },
@@ -150,6 +153,10 @@ export default {
 		const ip = field(tr('IP Address', 'Alamat IP'), { value: host?.ip || d.ip || '', placeholder: '192.168.1.50' });
 		const block = !bridge && uci.get('dhcp', 'lan', 'ignore') != '1' && toggle(tr('Block its Internet', 'Sekat internet'), d.blocked,
 			tr('It stays connected to Wi-Fi and your network, but can’t reach the Internet until you unblock it.', 'Peranti kekal dalam rangkaian tetapi tidak boleh mengakses internet sehingga sekatan dibuka.'));
+		const gDns = uci.get('dnsdirector', 'global') || {};
+		const curDns = d.dnsRule?.mode || '';
+		const dnsRule = !bridge && choice(tr('DNS Director rule', 'Peraturan DNS Director'),
+			[ [ '', tr('Global default', 'Lalai global') ], ...DIRECTOR_MODES(gDns) ], curDns);
 		const wake = h('button', { type: 'button', class: 'btn btn-outline btn-sm mt-3', onclick: async () => {
 			const r = await call('alphawrt-homelab', 'wol', { mac: d.mac }).catch(e => ({ error: e.message }));
 			toast(r.ok ? 'ok' : 'bad', r.ok ? tr('Wake-up packet sent.', 'Paket Wake-on-LAN dihantar.') : r.error || tr('Sending wake-up failed.', 'Gagal menghantar Wake-on-LAN.'));
@@ -157,6 +164,7 @@ export default {
 
 		const ok = await modal(d.name || tr('Device', 'Peranti'), h('div', {}, f,
 			h('div', { class: 'mt-3' }, keep), ip,
+			dnsRule && h('div', { class: 'mt-3' }, dnsRule),
 			block && h('div', { class: 'mt-3' }, block),
 			h('p', { class: 'text-xs opacity-60 font-mono mt-2' }, `MAC ${d.mac}${d.ip ? ` · IP ${d.ip}` : ''}`),
 			advanced && wake),
@@ -183,6 +191,13 @@ export default {
 			if (!uci.get('firewall', 'alphawrt_block'))
 				ops.push([ 'add', 'firewall', 'include', { type: 'script', path: '/usr/libexec/alphawrt-ui/block', fw4_compatible: '1' }, 'alphawrt_block' ]);
 			done.push(block.input.checked ? `${name || d.mac} blocked.` : `${name || d.mac} unblocked.`);
+		}
+		if (dnsRule && dnsRule.input.value != curDns) {
+			const nextMode = dnsRule.input.value;
+			if (/^custom[123]$/.test(nextMode) && !gDns[nextMode])
+				return toast('warn', tr(`Set ${nextMode} IPv4 in DNS Director first.`, `Tetapkan alamat IPv4 ${nextMode} dalam DNS Director dahulu.`));
+			ops.push(...setClientDnsOps(d.mac, name || d.name || d.mac, nextMode));
+			done.push(nextMode ? `DNS → ${directorModeLabel(nextMode, gDns)}.` : tr('DNS rule reset to global.', 'Peraturan DNS ditetapkan ke lalai global.'));
 		}
 		if (!ops.length) return;
 		const r = await save(ops, { what: tr('Saving', 'Menyimpan') }).catch(e => { toast('bad', e.message); return null; });

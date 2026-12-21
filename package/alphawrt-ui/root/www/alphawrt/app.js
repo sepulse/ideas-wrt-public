@@ -22,13 +22,13 @@ const navGeneral = () => [
 ];
 const navAdvanced = () => [
 	[ 'tools', t('nav_tools'), 'activity' ],
-	[ 'pihole', t('nav_pihole'), 'shield' ],
+	[ 'dns', t('nav_dns'), 'shield' ],
 	[ 'fibre', t('nav_fibre'), 'fibre' ],
 	[ 'vpn', t('nav_vpn'), 'vpn' ]
 ];
 const allNav = () => [ ...navGeneral(), ...(advanced ? navAdvanced() : []) ];
 let advanced = sessionStorage.getItem('ideas-advanced') == '1';
-const PAGES = [ 'lan', 'wan', 'home', 'fibre', 'wifi', 'devices', 'network', 'system', 'vpn', 'setup', 'tools', 'pihole' ];
+const PAGES = [ 'lan', 'wan', 'home', 'fibre', 'wifi', 'devices', 'network', 'system', 'vpn', 'setup', 'tools', 'dns' ];
 
 document.documentElement.lang = getLang();
 const app = document.getElementById('app');
@@ -257,7 +257,9 @@ async function show() {
 	pageEvents?.abort();
 	pageEvents = new AbortController();
 	const { signal } = pageEvents;
-	const page = route() == 'network' ? 'lan' : advanced && route() == 'setup' ? 'manual' : route();
+	const raw = route();
+	if (raw == 'pihole') history.replaceState(null, '', '#/dns');
+	const page = raw == 'pihole' ? 'dns' : raw == 'network' ? 'lan' : advanced && raw == 'setup' ? 'manual' : raw;
 	if (page == 'logout') {
 		advanced = false;
 		sessionStorage.removeItem('ideas-advanced');
@@ -279,7 +281,7 @@ async function show() {
 	} else app.replaceChildren(shell(page == 'manual' ? 'setup' : page, main));
 	window.scrollTo(0, 0);
 	try {
-		if (!advanced && (page == 'manual' || navAdvanced().some(([ id ]) => id == page && id != 'pihole'))) {
+		if (!advanced && (page == 'manual' || navAdvanced().some(([ id ]) => id == page && id != 'dns'))) {
 			spinner.remove();
 			document.title = t('sec_advanced') + ' · IDEAS WRT';
 			return advancedPrompt(main, page);

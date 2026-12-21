@@ -80,9 +80,52 @@ Every owned area (`config/`, `patches/`, `kernel-patches/`, `feed-patches/`, `bu
 
 ---
 
-## 3. Domain-by-Domain Risk Audit Summary
+## 3. Phase 3 — Merlin-Grade Stability & Standalone DNS Director Upgrades
 
-### 3.1 RAM & Flash Budget
+Following the Asuswrt-Merlin / XWRT-Merlin benchmark audit, Phase 3 delivers standalone Merlin-parity DNS control (with zero Pi-hole RAM/SQLite/flash overhead) alongside targeted P0–P2 stability, flash-endurance, diagnostics, and hygiene upgrades across the backend, Simple UI, and public docs:
+
+### 3.1 Standalone Merlin-Parity DNS Director (Zero Pi-hole)
+- **Architecture:** Implemented as a lightweight, self-contained UCI + `nftables` + `fw4` subsystem (`package/luci-app-alphawrt/root/etc/config/dnsdirector`, `/usr/libexec/alphawrt/dnsdirector`, `/usr/share/alphawrt/dnsdirector.fw4`, `/etc/init.d/alphawrt-dnsdirector` at `START=25` with `procd_add_reload_trigger "dnsdirector" "network"`, and `96_alphawrt_dnsdirector` registering the `fw4` script include). `alphawrt-pihole` remains **excluded** from `config/gn630v.config`, eliminating SQLite/tmpfs bloat while preserving full headroom inside the 14 MiB rootfs budget.
+- **Per-MAC & Global Port 53 DNAT (`table inet alphawrt_dnsdir`):**
+  - `prerouting` (`dstnat`) intercepts TCP/UDP port `53` on `br-lan` and `br-guest`, evaluating per-client `config client` MAC overrides (`ether saddr`) **before** `global.mode`.
+  - Supports `router` (redirect to `:53`), `no_redir` (pass-through exemption), filtered DNS presets (AdGuard, AdGuard Family, Quad9, Cloudflare, Cloudflare Malware/Family, OpenDNS/Family, CleanBrowsing Security/Family), and 3 reusable **Custom DNS 1–3** IPv4 slots (`custom1`–`custom3`), with strict MAC/IPv4 validation, LAN hairpin `postrouting` masquerade, and automatic teardown in `ap`/`bridge` mode.
+- **Anti-Bypass (`priority filter - 10` Ahead of PPE):**
+  - `forward` chain runs at `priority filter - 10` — strictly ahead of `table inet alphawrt_hw` (`filter - 1`) so EN7523 PPE hardware offload cannot bypass enforcement.
+  - Rejects TCP/UDP port `853` (DoT/DoQ) when `strict_dot=1` and rejects IPv6 port `53` leaks whenever a client/global rule redirects to an IPv4-only filtered DNS (exempting `no_redir` MACs).
+  - When `block_doh=1`, writes `/tmp/dnsmasq.d/alphawrt-dnsdirector.conf` to block the Firefox canary (`use-application-dns.net`), iCloud Private Relay (`mask.icloud.com`, `mask-h2.icloud.com`), and well-known DoH endpoints.
+- **Encrypted `dnsproxy` Upstreams & Rebind Protection:** Simple UI (`#/dns`, `pages/dns.js`, `lib/dns.js`, plus per-device selector in `pages/devices.js`) wires DNS presets directly into **`dnsproxy` encrypted DoH/DoT upstreams** (avoiding plaintext UDP/53 degradation) and exposes `dhcp.@dnsmasq[0].rebind_protection` with an optional domain whitelist.
+
+### 3.2 Atomic SQM + PPE / Software Offload Live Reload (`lib/sqm.js`)
+- **Defect Closed:** Previously, enabling SQM in Simple UI did not update `firewall.@defaults[0].flow_offloading` in the same transaction, allowing `table inet alphawrt_hw` and software flowtable `ft` to stay active until a manual firewall reload or reboot.
+- **Upgrade:** `package/alphawrt-ui/root/www/alphawrt/lib/sqm.js` now atomically updates `firewall.@defaults[0]` (`flow_offloading='0'` when any SQM queue is enabled, `'1'` when disabled; `flow_offloading_hw='0'`) inside the same `save(ops)` commit, triggering an immediate `fw4` reload that tears down PPE and software flowtables cleanly without rebooting.
+
+### 3.3 Infinite `procd` Respawn (`3600 5 0`) for Core Daemons
+- Upgraded `dnsproxy` (via build-time init patch in `build.sh`), `alphawrt-linemon`, and `alphawrt-chanheal` from OpenWrt's default 5-retry `respawn` cap to `procd_set_param respawn 3600 5 0` (matching `dnsmasq` in `patches/0014`), ensuring transient WAN/driver hiccups never leave encrypted DNS, GPON self-healing, or Wi-Fi channel healing permanently stopped.
+
+### 3.4 Reduced SPI-NAND Flash Wear & 24h RAM-Only Traffic History (`alphawrt-linemon`)
+- **Flash Endurance:** Replaced the 30-minute `touch && sync` write to `/etc/alphawrt/events.log` on SPI-NAND with a 12-hour interval (or only while NTP remains unsynced with year `< 2025`), eliminating unnecessary periodic flash syncs on normal ticks.
+- **24h Rolling Traffic History (RAM-Only):** `alphawrt-linemon` now samples WAN RX/TX throughput every 60 s into `/tmp/alphawrt/traf.hist` (capped at 1,440 lines = 24 h ≈ 70 KiB RAM, zero flash writes), exposed via `ideas.tools.traffic_history` and rendered alongside the live 60 s Traffic Monitor in `pages/tools.js`.
+
+### 3.5 Fixed `wifi-sched` Overnight Day-Shift Bug
+- Fixed cron schedule generation in `package/alphawrt-ui/root/usr/libexec/alphawrt-ui/wifi-sched`: when `off_time > on_time` and `days != "*"`, wake-up `on_days` are shifted by `(d + 1) % 7` (normalizing `7` → `0`, deduplicated and sorted), so overnight schedules (e.g., Mon–Fri 23:00 off → 06:00 on) reliably re-enable Wi-Fi on Saturday morning instead of leaving radios off across the weekend. Covered by unit tests in `tests/test_syntax.py`.
+
+### 3.6 Bundled `etherwake` for Wake-on-LAN & `ddns-scripts` Status
+- **Wake-on-LAN Fixed:** Added `CONFIG_PACKAGE_etherwake=y` (`config/gn630v.config`) and feed installation (`build.sh`) so Simple UI Wake-on-LAN controls in `Devices` (`pages/devices.js`) and `Monitor & Tools` (`pages/tools.js`) via `alphawrt-homelab.wol` work out of the box rather than returning `"etherwake is not installed"`.
+- **`ddns-scripts` Status:** Pure-shell `ddns-scripts` (reusing already-bundled `uclient-fetch` and `ca-bundle`) was evaluated for keeping WireGuard Server endpoints reachable across dynamic Malaysian ISP PPPoE IPs; it is tracked in `config/gn630v.config` / `build.sh` subject to zero heavy transitive dependencies and strict compliance with the 14 MiB rootfs flash ceiling (`tools/budget.py`).
+
+### 3.7 Honest WireGuard VPN Server UX, Key Hygiene & Netstat/Routes in `ideas.tools`
+- **WireGuard VPN Server (`pages/vpn.js`):** Renamed misleading "VPN Director" labels (EN/BM) to honest **"WireGuard VPN Server"** and removed persistent storage of client peer private keys in UCI `wireguard_wg0` (generating/displaying the private key once during peer creation for immediate QR / `.conf` download while persisting only `public_key`, `preshared_key`, and `allowed_ips`).
+- **Merlin Network Tools (`rpcd/ideas.tools` & `pages/tools.js`):** Added `connections` (Active Connections / Netstat parsed from `/proc/net/nf_conntrack`, sorted by bytes descending, capped at 50–100 flows), `routes` (`ip -4 route`, `ip -6 route`, and `ip neigh` ARP/neighbor viewer), and `traffic_history` (24 h RAM WAN history) — zero extra packages required.
+
+### 3.8 Cleanup of Leftover Pi-hole & Stale Speedtest References
+- **Simple UI:** Removed dead `pages/pihole.js`, replaced the `#/pihole` sidebar item with `#/dns` (`DNS Director`, redirecting legacy `#/pihole` hashes cleanly), removed dead 5 s `alphawrt-pihole` RPC polling from `home.js`/`network.js`/`setup.js`, and stripped stale `alphawrt-pihole` ACL entries from `alphawrt-ui.json` while keeping total gzipped UI size within the strict `131,072` B (128 KiB) ceiling.
+- **Guide Website & Video Studio:** Removed all Pi-hole references and stale speedtest copy (`"uji kelajuan terus dari pelayar"`) across `site/ideaswrt/index.html`, `site/ideaswrt/media/ideaswrt-ms.vtt`, `video-studio/narasi.txt`, `video-studio/compositions/features.html`, `video-studio/scripts/align_audio.py`, and `video-studio/audio/alignment.json`, replacing them with accurate standalone **DNS Director** and **Monitor & Alatan** (`Ping, Traceroute, NSLookup, Netstat, WoL`) descriptions.
+
+---
+
+## 4. Domain-by-Domain Risk Audit Summary
+
+### 4.1 RAM & Flash Budget
 - **Flash Layout:** 32 MiB per bank (`6 MiB` kernel + `16 MiB` SquashFS + `10 MiB` UBI `rootfs_data`). `tools/budget.py` enforces `kernel <= 6 MiB` and `rootfs <= 14 MiB` (≥ 2 MiB safety margin inside the 16 MiB partition).
 - **RAM (512 MB DDR):**
   - `vm.min_free_kbytes=30000` reserves ~30 MB for atomic network/DMA allocations (matching stock).
@@ -92,7 +135,7 @@ Every owned area (`config/`, `patches/`, `kernel-patches/`, `feed-patches/`, `bu
   - `alphawrt-linemon` history capped at 1,440 lines (24 h) in `/tmp/alphawrt/line.hist`, events capped at 200 lines.
   - Optional Pi-hole FTL (`alphawrt-pihole`, **off and not selected in `gn630v.config` by default**) now enforces 32 MiB tmpfs headroom before gravity rebuilds, `maxDBdays=1`, and bounded `/tmp` logs.
 
-### 3.2 WAN / PPPoE / VLAN / IPv6 & Malaysian ISPs
+### 4.2 WAN / PPPoE / VLAN / IPv6 & Malaysian ISPs
 - **Malaysian ISP Profiles (`isp.json` & [ISP-MALAYSIA.md](ISP-MALAYSIA.md)):** Validated by `tests/check-public.py` — Unifi TM (PPPoE VLAN 500, IPTV VLAN 600), Maxis TM (PPPoE 621) & Maxis (PPPoE 11), CelcomDigi Celcom/TM (623), Digi/TM (629), Celcom/Allo/SACOFA/CTSB (101), Astro Fibre (630), TIME Ethernet (untagged) & GPON (499), ViewQwest TM (624), Allo Ethernet (DHCP untagged) & GPON (990/992), U Mobile Fibre (DHCP untagged).
 - **MTU / MSS Clamping:**
   - `fw4` applies standard route-MTU MSS clamping on routed WAN (`pppoe-wan` MTU 1492 → MSS 1452).
@@ -106,19 +149,19 @@ Every owned area (`config/`, `patches/`, `kernel-patches/`, `feed-patches/`, `bu
   - `kernel-patches/0002` (RX Ring 4 = 128) prevents PPPoE Discovery/LCP packet drops under load.
   - `kernel-patches/0021` + `alphawrt-linemon` recover stuck GPON registrations and dead OLT data paths without manual reboots.
 
-### 3.3 Wi-Fi (MT7916 / `mt7915e`) & Recovery Safety
+### 4.3 Wi-Fi (MT7916 / `mt7915e`) & Recovery Safety
 - **MT7916 Driver & Configuration:** `kmod-mt7915e` + `kmod-mt7916-firmware` + `wpad-mbedtls` + `usteer` (`local_mode=1`). Separate per-band MACs (`eth0 +4` / `+5`), 802.11k/v enabled, 2.4 GHz auto restricted to channels 1/6/11, `alphawrt-chanheal` non-DFS CSA healing when idle and neighbor interference ≥ 50% for 15 min, `patches/0020` fixes `wdev_set_up` null rtnl reply, `patches/0023` fixes ISO-2 country parsing from stock romfile.
 - **Dual-Bank & Recovery Safety:**
   - Protected partitions (bootloader, U-Boot env, calibration/reservearea) are never written by sysupgrade or scripts.
   - `patches/0021` blocks flashing stock images or corrupted/truncated files via `sysupgrade`.
   - RAM-boot TFTP recovery (`docs/RECOVERY.md`) and `alphawrt-bootbank stock` remain intact.
 
-### 3.4 Hardware Offloading, SQM & SYNPROXY
+### 4.4 Hardware Offloading, SQM & SYNPROXY
 - **PPE / Bridger / WED:** `en7523_offload=31` (`alphawrt-offload` at `START=18` before `bridger` at `START=19`) enables IPv4/IPv6 TCP/UDP routed + L2B bridged offload with fixed EN7523 IPv6 FOE layout (`kernel-patches/0007`) and L2B binder (`kernel-patches/0015`). Bridger patches `0008`/`0009` propagate refused offload errors and retry every 10 s after boot races.
 - **SQM Compatibility:** Fixed in `patches/0022` — enabling SQM/CAKE or setting `flow_offloading=0` automatically tears down `table inet alphawrt_hw`.
 - **SYNPROXY Safety:** `alphawrt-synproxy` stays completely unloaded (`tcp_loose=1`, no table) when no eligible IPv4 TCP WAN→LAN port forwards exist. When port forwards exist, `auto` mode activates syncookies only above `10 SYN/s` (burst 50) for `600 s`, skips restricted/blocked/local forwards safely, and leaves IPv6 untouched.
 
-### 3.5 Security & Public-Edition Hygiene
+### 4.5 Security & Public-Edition Hygiene
 - Zero `school-config`, `wg_hq`, `school.ota`, `school-root`, `school-mode`, `mynetname.net`, or private keys in `package/`, `config/`, `patches/`, or `kernel-patches/` (verified by full-repo scan and `tests/check-public.py`).
 - `build.sh` explicitly fails if `CONFIG_PACKAGE_school-config=y` ever appears in `.config`.
 - Online OTA (`ideas.ota`) is inactive unless both `PUBLIC_KEY_PATH` (Ed25519 `usign` public key) and `PUBLIC_FEED` (`https://.../latest.json`) are explicitly provided at build time.
@@ -126,16 +169,16 @@ Every owned area (`config/`, `patches/`, `kernel-patches/`, `feed-patches/`, `bu
 
 ---
 
-## 4. Build Environment & Verification Results
+## 5. Build Environment & Verification Results
 
-### 4.1 Local Host Build Environment Check
+### 5.1 Local Host Build Environment Check
 - **Host OS:** Windows (PowerShell 5.1, NTFS case-insensitive).
 - **WSL Status (`wsl -l -v` / `wsl --status`):** **Not installed** (`The Windows Subsystem for Linux is not installed`).
 - **Container Runtime (`docker` / `podman`):** Not installed.
 - **Available Local Tooling:** Python 3.11.9, pytest 9.1.1, Node.js v24.19.0, Git 2.55.0 (with Git Bash/sh), free disk space ~421 GiB on `C:` and ~756 GiB on `D:`.
 - **OpenWrt Build Requirement:** Compiling the real EN7523 SquashFS/FIT/HDR2 firmware images requires a Linux ext4 (case-sensitive) host or WSL2 Ubuntu 24.04 distro (using a Linux-native path such as `~/ideaswrt-build`, never `/mnt/d`) or GitHub Actions (`.github/workflows/build.yml` on `ubuntu-24.04`). See `README.md` and `.github/workflows/build.yml` for the exact `apt-get` prerequisites and `sh build.sh openwrt` workflow.
 
-### 4.2 Phase 2 Integrated Verification Results
+### 5.2 Phase 2 Integrated Verification Results
 
 | Check | Command | Result |
 |---|---|---|
@@ -148,7 +191,7 @@ Every owned area (`config/`, `patches/`, `kernel-patches/`, `feed-patches/`, `bu
 | Real upstream `git am` patch application (`BASE` & `KBASE`) | Sparse blobless checkout of `Sirherobrine23/openwrt@40dae2d993` + `Sirherobrine23/airoha_kernel@fcecadf417` + `git am` | **PASS** (OpenWrt: **22/22** patches → `a5840e8920`; Kernel: **23/23** patches → `0cc4f7787e`) |
 | `gn630v_check_image()` functional validation (`patches/0021`) | Synthetic HDR2+FIT+SquashFS valid / stock / truncated / bad-FIT test harness | **PASS** (valid accepted; stock, truncated, and bad-FIT rejected) |
 
-### 4.3 Linux OpenWrt Image Build Status & Exact Next Step
+### 5.3 Linux OpenWrt Image Build Status & Exact Next Step
 - **Blocker on this Windows host:** Neither WSL2 (`wsl -l -v` → `The Windows Subsystem for Linux is not installed`) nor a container runtime (`docker` / `podman`) is installed. OpenWrt cross-compilation cannot run on Windows NTFS (case-insensitive filesystem causes Linux kernel header collisions and missing Linux build toolchain: `build-essential`, `clang`, `llvm`, `gcc-multilib`, `xxd`, etc.). Consequently, no `.bin` images or `SHA256SUMS` were written to `dist/`.
 - **Exact steps to build real images (`dist/`):**
   1. **Option A — GitHub Actions (recommended, already configured):** Trigger `.github/workflows/build.yml` on `ubuntu-24.04` (runs `ui`, `lint`, `sh ./alphawrt/build.sh openwrt`, `budget.py`, `verify-public.py`, and `sha256sum -c SHA256SUMS`).
@@ -166,7 +209,7 @@ Every owned area (`config/`, `patches/`, `kernel-patches/`, `feed-patches/`, `bu
 
 ---
 
-## 5. Remaining Gates Before Stable Release
+## 6. Remaining Gates Before Stable Release
 
 1. **Linux OpenWrt Compilation:** Run `sh build.sh openwrt` on a case-sensitive Linux filesystem (WSL2 Ubuntu 24.04 `~/ideaswrt-build` or `.github/workflows/build.yml`) to produce `*-squashfs-tclinux-factory.bin`, `*-squashfs-sysupgrade.bin`, `*-initramfs-kernel.bin`, manifest, and `SHA256SUMS`, verified by `tools/budget.py` and `tools/verify-public.py`.
 2. **Hardware-in-the-Loop (HIL) Acceptance:** Execute all 14 rows (A1–A14) in [ACCEPTANCE.md](ACCEPTANCE.md) on a real white Skyworth GN630V AX3000 unit with full flash backup ([RECOVERY.md](RECOVERY.md)) and UART logging, including 20× cold boot, 24 h soak, power-loss during sysupgrade, dual-bank revert to stock, and live Malaysian ISP PPPoE/IPv6/GPON testing.

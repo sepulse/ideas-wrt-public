@@ -76,6 +76,15 @@ export function sqmSettings({ ap, bridge, live }) {
 			verbosity: '5'
 		};
 		const ops = [ q ? [ 'set', 'sqm', q['.name'], vals ] : [ 'add', 'sqm', 'queue', vals, 'wan' ] ];
+		const sqmActive = on.input.checked || uci.sections('sqm', 'queue').some(x => x['.name'] != q?.['.name'] && x.enabled == '1');
+		if (!uci.get('firewall', '@defaults[0]')) await uci.load('firewall');
+		const fwDef = uci.get('firewall', '@defaults[0]');
+		if (fwDef?.['.name']) {
+			ops.push([ 'set', 'firewall', fwDef['.name'], {
+				flow_offloading: sqmActive ? '0' : '1',
+				flow_offloading_hw: '0'
+			} ]);
+		}
 		const ok = await save(ops, { what: tr('Saving SQM', 'Menyimpan SQM') }).catch(e => { toast('bad', e.message); return null; });
 		if (ok != null) toast(ok ? 'ok' : 'warn', ok ? tr('SQM settings saved.', 'Tetapan SQM disimpan.') : tr('Changes reverted.', 'Perubahan dibatalkan.'));
 		redraw();
@@ -88,8 +97,8 @@ export function sqmSettings({ ap, bridge, live }) {
 			h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3' }, down, up),
 			h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3' }, qdisc, overhead),
 			h('p', { class: 'text-xs opacity-70' },
-				tr(`WAN interface: ${q?.interface || wanDev}. Note: SQM shapes traffic on CPU for smooth low-latency gaming/calls (best on plans up to ~300–500 Mbps on GN630V EN7523).`,
-					`Antara muka WAN: ${q?.interface || wanDev}. Nota: SQM mengurus trafik pada CPU untuk ping stabil (sesuai untuk pelan sehingga ~300–500 Mbps pada GN630V EN7523).`)),
+				tr(`WAN interface: ${q?.interface || wanDev}. Enabling SQM automatically disables hardware/software flow offloading on the live firewall (no reboot needed) for smooth low-latency shaping (best up to ~300–500 Mbps on GN630V).`,
+					`Antara muka WAN: ${q?.interface || wanDev}. Mengaktifkan SQM akan mematikan offload aliran secara automatik tanpa but semula untuk ping yang stabil (sesuai sehingga ~300–500 Mbps pada GN630V).`)),
 			h('div', { class: 'card-actions justify-end' },
 				h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: go }, tr('Save QoS', 'Simpan QoS')))));
 }

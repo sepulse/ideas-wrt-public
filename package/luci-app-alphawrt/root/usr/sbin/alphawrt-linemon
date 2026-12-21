@@ -23,6 +23,7 @@
 
 D=/tmp/alphawrt
 HIST=$D/line.hist
+TRAF=$D/traf.hist
 EVENTS=$D/events.log
 KEEP=/etc/alphawrt/events.log
 THR=$D/thresholds
@@ -181,7 +182,7 @@ restart_pon() {
 # a fresh boot reports the boot's own driver lines too; a restarted
 # monitor only new ones
 [ -s $EVENTS ] && kt=$(cut -d' ' -f1 /proc/uptime) || kt=0
-state=x wan=x errs= weak= sdf=0 o5at=0 n=0 kick= kicks=0
+state=x wan=x errs= weak= sdf=0 o5at=0 n=0 kick= kicks=0 ntpsynced=0 ptraf_dev= ptraf_rx= ptraf_tx= ptraf_up=
 set -- $(anig)
 sf=$1 sd=$2 lo=$3 hi=$4
 echo "$sf $sd $lo $hi" > $THR
@@ -344,12 +345,42 @@ while :; do
 			sdf=$2
 		fi
 		pb=$b pf=$f
+
+		# 24-hour RAM-only WAN traffic history (bytes/s, 1440 lines ~= 70 KiB, zero flash writes)
+		tdev="$l3"
+		[ -n "$tdev" ] || tdev=$(ifstatus wan 2>/dev/null | jsonfilter -q -e '@.l3_device' -e '@.device' | head -n1)
+		[ -n "$tdev" ] || tdev=$(uci -q get network.wan.device 2>/dev/null)
+		[ -n "$tdev" ] || [ "$mode" != bridge ] || tdev=pon0
+		up_s=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+		if [ -n "$tdev" ] && [ -r "/sys/class/net/$tdev/statistics/rx_bytes" ]; then
+			trx=$(cat "/sys/class/net/$tdev/statistics/rx_bytes" 2>/dev/null)
+			ttx=$(cat "/sys/class/net/$tdev/statistics/tx_bytes" 2>/dev/null)
+			if [ -n "$trx" ] && [ -n "$ttx" ]; then
+				if [ "$tdev" = "$ptraf_dev" ] && [ -n "$ptraf_up" ] && [ "${up_s:-0}" -gt "$ptraf_up" ]; then
+					set -- $(awk -v r="$trx" -v pr="$ptraf_rx" -v t="$ttx" -v pt="$ptraf_tx" -v dt="$((up_s - ptraf_up))" 'BEGIN {
+						dr = r - pr; dx = t - pt
+						if (dr < 0) dr = 0; if (dx < 0) dx = 0
+						printf "%.0f %.0f\n", dr / dt, dx / dt
+					}')
+					echo "$now $1 $2" >> "$TRAF"
+					[ "$(wc -l < "$TRAF")" -gt 1440 ] && { tail -n 1440 "$TRAF" > "$TRAF.t"; mv "$TRAF.t" "$TRAF"; }
+				fi
+				ptraf_dev="$tdev" ptraf_rx="$trx" ptraf_tx="$ttx" ptraf_up="$up_s"
+			fi
+		fi
 	fi
-	# No RTC: at boot sysfixtime sets the clock to the newest file in /etc,
-	# and a power cut loses unsynced writes, so the Black once booted 17 h
-	# behind and stayed there until NTP (never, if the fibre stays down).
-	# Touching the event log every 30 min keeps that error under 30 min.
-	[ $((n % 900)) = 0 ] && touch $KEEP && sync $KEEP
+	# No RTC: at boot sysfixtime sets the clock to the newest file in /etc.
+	# Limit SPI-NAND flash wear: touch/sync $KEEP once when NTP first syncs
+	# (epoch >= 2025-01-01), every 12 h (21600 * 2 s) thereafter, or once
+	# per hour while NTP has not yet synced (year < 2025).
+	if [ "$now" -ge 1735689600 ] && [ "$ntpsynced" = 0 ]; then
+		ntpsynced=1
+		[ "$n" -gt 0 ] && touch "$KEEP" && sync "$KEEP"
+	elif [ "$n" -gt 0 ] && [ $((n % 21600)) = 0 ]; then
+		touch "$KEEP" && sync "$KEEP"
+	elif [ "$n" -gt 0 ] && [ "$now" -lt 1735689600 ] && [ $((n % 1800)) = 0 ]; then
+		touch "$KEEP" && sync "$KEEP"
+	fi
 	n=$((n + 1))
 	sleep 2 &
 	wait $!

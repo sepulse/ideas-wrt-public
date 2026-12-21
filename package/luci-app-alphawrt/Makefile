@@ -16,6 +16,7 @@ PKG_LICENSE:=GPL-2.0-only
 
 define Package/luci-app-alphawrt/conffiles
 /etc/config/alphawrt
+/etc/config/dnsdirector
 endef
 
 include $(TOPDIR)/feeds/luci/luci.mk

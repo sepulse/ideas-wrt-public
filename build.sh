@@ -104,9 +104,15 @@ grep -q USE_MBEDTLS=ON feeds/telephony/libs/re/Makefile || sed -i \
 grep -q USE_MBEDTLS=ON feeds/telephony/net/baresip/Makefile || sed -i \
 	-e '/share\/baresip/d' \
 	-e '/^CMAKE_OPTIONS += -DMODULES/i CMAKE_OPTIONS += -DUSE_OPENSSL=OFF -DUSE_MBEDTLS=ON' feeds/telephony/net/baresip/Makefile
+# Ensure dnsproxy respawns indefinitely on crash instead of stopping after 5 retries
+if [ -f feeds/packages/net/dnsproxy/files/dnsproxy.init ]; then
+	grep -q 'procd_set_param respawn 3600 5 0' feeds/packages/net/dnsproxy/files/dnsproxy.init || \
+		sed -i 's/^[[:space:]]*procd_set_param respawn$/\tprocd_set_param respawn 3600 5 0/' \
+			feeds/packages/net/dnsproxy/files/dnsproxy.init
+fi
 # every feed package gn630v.config selects, or defconfig silently drops it
 ./scripts/feeds install luci dnsproxy luci-proto-wireguard qrencode usteer luci-app-usteer \
-	htop cgi-io sqm-scripts luci-app-sqm
+	htop cgi-io sqm-scripts luci-app-sqm etherwake ddns-scripts
 
 cp "$HERE/config/gn630v.config" .config
 printf 'CONFIG_DEVEL=y\nCONFIG_KERNEL_GIT_CLONE_URI="../../airoha-kernel"\nCONFIG_KERNEL_GIT_REF="%s"\n' "$KREF" >> .config
@@ -134,7 +140,7 @@ make defconfig
 grep -qx 'CONFIG_TARGET_airoha_en7523_DEVICE_skyworth_gn630v=y' .config || {
 	echo "Missing GN630V target" >&2; exit 1
 }
-for pkg in alphawrt-ui luci-app-alphawrt dnsproxy odhcpd-ipv6only usign ca-bundle jsonfilter uclient-fetch; do
+for pkg in alphawrt-ui luci-app-alphawrt dnsproxy odhcpd-ipv6only usign ca-bundle jsonfilter uclient-fetch etherwake ddns-scripts; do
 	grep -qx "CONFIG_PACKAGE_$pkg=y" .config || { echo "Missing $pkg" >&2; exit 1; }
 done
 if grep -qx 'CONFIG_PACKAGE_school-config=y' .config; then exit 1; fi

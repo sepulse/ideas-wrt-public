@@ -80,7 +80,7 @@ Detected silence intervals from ffmpeg (seconds):
 Return ONLY valid JSON with this exact structure:
 {{
   "heard_transcript": "<verbatim transcript of what is actually spoken in the audio>",
-  "quality_notes": "<brief note on pronunciation of IDEAS WRT, TM Unifi, GN630V AX3000, OpenWrt, TP-Link, ASUS, SQM, Pi-hole, WireGuard, ideaskuching.org/ideaswrt, tone consistency, and whether any extra prompt text was read aloud>",
+  "quality_notes": "<brief note on pronunciation of IDEAS WRT, TM Unifi, GN630V AX3000, OpenWrt, TP-Link, ASUS, SQM, DNS Director, WireGuard, ideaskuching.org/ideaswrt, tone consistency, and whether any extra prompt text was read aloud>",
   "extra_prompt_read_aloud": false,
   "tone_consistent": true,
   "beats": [

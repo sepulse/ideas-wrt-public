@@ -5,18 +5,11 @@
  * rpcd object "tailscale"; the GN630V's flash is too small for it).
  */
 import { h, icon, badge, alert, card, rows, field, choice, modal, toast, redraw } from '../lib/ui.js';
-import { tr } from '../lib/i18n.js';
+import { t, tr } from '../lib/i18n.js';
 import { call, maybe, uci, list } from '../lib/rpc.js';
 import { save } from '../lib/apply.js';
 import { qrSvg } from '../lib/qr.js';
-
-function fmtBytes(b) {
-	b = +b || 0;
-	if (b < 1024) return `${b} B`;
-	if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
-	if (b < 1073741824) return `${(b / 1048576).toFixed(1)} MB`;
-	return `${(b / 1073741824).toFixed(2)} GB`;
-}
+import { fmtBytes } from '../lib/stats.js';
 
 function fmtAgo(ts) {
 	if (!ts || ts <= 0) return 'Never';
@@ -52,15 +45,15 @@ function lanSubnet() {
 }
 
 export default {
-	title: 'VPN',
+	get title() { return t('vpn_server'); },
 
 	async render(main) {
 		await uci.load('network', 'firewall', 'alphawrt');
 
 		const wgInstalled = await maybe('luci.wireguard', 'getWgInstances', {}, null).then(r => r !== null).catch(() => false);
 		const content = h('div', { class: 'grid gap-4 lg:grid-cols-2 items-start' });
-		main.append(h('h1', { class: 'text-2xl font-bold' }, 'VPN'),
-			h('p', { class: 'text-sm opacity-70' }, 'Manage remote access to your network.'),
+		main.append(h('h1', { class: 'text-2xl font-bold' }, this.title),
+			h('p', { class: 'text-sm opacity-70' }, tr('Remote access into your home network via WireGuard.', 'Akses jarak jauh ke rangkaian rumah anda melalui WireGuard.')),
 			content);
 
 		if (!wgInstalled) {
@@ -127,7 +120,7 @@ export default {
 		const toWan = fwds.some(f => f.src == 'vpn' && f.dest == 'wan');
 		const toLan = fwds.some(f => f.src == 'vpn' && f.dest == 'lan');
 		const policy = [ toWan && 'WAN (Internet NAT)', toLan && `LAN (${lanSubnet()})` ].filter(Boolean).join(' + ') || 'Isolated';
-		return card('vpn', tr('WireGuard VPN Director', 'Pengarah VPN WireGuard'), badge('ok', `${active}/${livePeers.length} active`), h('div', { class: 'space-y-4' },
+		return card('vpn', t('vpn_server'), badge('ok', `${active}/${livePeers.length} ${tr('active', 'aktif')}`), h('div', { class: 'space-y-4' },
 			h('div', { class: 'grid grid-cols-2 gap-3' },
 				h('div', { class: 'stat-pill' }, h('span', { class: 'text-xs opacity-70' }, tr('VPN RX Total', 'Jumlah RX VPN')), h('strong', { class: 'text-sm font-bold text-primary tabular-nums' }, fmtBytes(totRx))),
 				h('div', { class: 'stat-pill' }, h('span', { class: 'text-xs opacity-70' }, tr('VPN TX Total', 'Jumlah TX VPN')), h('strong', { class: 'text-sm font-bold text-warning tabular-nums' }, fmtBytes(totTx)))),
@@ -159,8 +152,8 @@ export default {
 								h('span', { class: 'badge badge-soft badge-neutral badge-xs' }, p.route_mode == 'split' ? tr('Split LAN', 'LAN Sahaja') : tr('Full Tunnel', 'Terowong Penuh')),
 								active ? badge('ok', 'Active') : badge('off', fmtAgo(hs))),
 							h('span', { class: 'block text-sm opacity-70 truncate tabular-nums' }, ip, (rx || tx) ? ` · ↓ ${fmtBytes(rx)} · ↑ ${fmtBytes(tx)}` : '')),
-						h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square text-primary', 'aria-label': 'Show QR code', title: 'Show QR code',
-							onclick: () => this.showPeerConfig(p, serverPub, endpoint) }, icon('qr', 'size-4')),
+						h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square text-primary', 'aria-label': tr('Peer details', 'Butiran peranti'), title: tr('Peer details', 'Butiran peranti'),
+							onclick: () => this.showPeerInfo(p) }, icon('key', 'size-4')),
 						h('button', { type: 'button', class: 'btn btn-ghost btn-sm btn-square text-error', 'aria-label': 'Remove device', title: 'Remove device',
 							onclick: () => this.removePeer(p['.name'], p.description || 'Device') }, icon('trash', 'size-4')));
 				})),
@@ -277,8 +270,7 @@ export default {
 			public_key: clientPub,
 			allowed_ips: [ `${clientIp}/32` ],
 			route_allowed_ips: '1',
-			route_mode: routeMode,
-			client_key: clientPriv
+			route_mode: routeMode
 		};
 		if (psk) peerValues.preshared_key = psk;
 
@@ -300,29 +292,18 @@ export default {
 		redraw();
 	},
 
-	showPeerConfig(peer, serverPub, endpoint) {
-		const clientPriv = peer.client_key;
-		const allowedIp = (list(peer.allowed_ips)[0] || '10.8.0.2/32').replace(/\/32$/, '');
-		const psk = peer.preshared_key;
-
-		if (!clientPriv) {
-			return modal(peer.description || 'Device', h('div', { class: 'space-y-3 text-sm' },
-				h('p', {}, 'The private key for this peer was not stored on the router.'),
-				h('p', { class: 'opacity-70 text-xs' }, 'To get a new QR code for your device, remove this device and add it again.')
-			), [ [ 'Close', 'btn-ghost', true ] ]);
-		}
-
-		const conf = makeClientConf({
-			clientPriv,
-			clientIp: allowedIp,
-			serverPub,
-			endpoint,
-			psk,
-			dns: '10.8.0.1',
-			allowedIps: peer.route_mode == 'split' ? `${lanSubnet()}, 10.8.0.0/24` : '0.0.0.0/0, ::/0'
-		});
-
-		this.showPeerModal(peer.description || 'Device', conf);
+	showPeerInfo(peer) {
+		const ip = (list(peer.allowed_ips)[0] || '10.8.0.2/32').replace(/\/32$/, '');
+		modal(peer.description || tr('Device', 'Peranti'), h('div', { class: 'space-y-3 text-sm' },
+			rows([
+				[ tr('Tunnel IP', 'IP Terowong'), ip ],
+				[ tr('Routing policy', 'Polisi penghalaan'), peer.route_mode == 'split' ? tr('Split Tunnel', 'Terowong Terpisah') : tr('Full Tunnel', 'Terowong Penuh') ],
+				[ tr('Public key', 'Kunci awam'), h('span', { class: 'font-mono text-xs break-all' }, peer.public_key || '—') ]
+			]),
+			h('p', { class: 'opacity-75 text-xs border-t border-base-300 pt-2' },
+				tr('Peer private keys are never stored on the router. Remove and re-add to issue a new QR/.conf.',
+					'Kunci peribadi tidak disimpan pada router. Buang dan tambah semula untuk QR/.conf baharu.'))
+		), [ [ tr('Close', 'Tutup'), 'btn-ghost', true ] ]);
 	},
 
 	showPeerModal(title, conf) {
@@ -361,6 +342,9 @@ export default {
 		}, icon('cable', 'size-4'), 'Download .conf');
 
 		modal(title, h('div', { class: 'space-y-4 text-center' },
+			h('div', { role: 'status', class: 'alert alert-soft alert-warning text-xs text-left' }, icon('warn', 'size-4 shrink-0'),
+				tr('Shown once — private key is not stored on the router. Save QR or .conf now.',
+					'Dipaparkan sekali — kunci peribadi tidak disimpan. Simpan QR atau .conf sekarang.')),
 			qrNode,
 			h('p', { class: 'text-xs opacity-75' }, 'Open WireGuard on your phone, tap ', h('b', {}, '+'), ' and choose ', h('b', {}, 'Create from QR code'), '.'),
 			h('div', { class: 'flex justify-center gap-2' }, copyBtn, dlBtn),

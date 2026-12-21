@@ -20,7 +20,6 @@ fi
 
 HOST="${1:-gn630v}"
 LUCI_ROOT="../../luci-app-alphawrt/root"
-PIHOLE_ROOT="../../alphawrt-pihole/root"
 
 set -- www/alphawrt usr/libexec/alphawrt-ui usr/share/rpcd/acl.d/alphawrt-ui.json
 if [ -f "$LUCI_ROOT/usr/libexec/rpcd/alphawrt.wifi" ]; then
@@ -35,11 +34,8 @@ fi
 if [ -f "$LUCI_ROOT/usr/share/rpcd/acl.d/alphawrt-homelab.json" ]; then
 	set -- "$@" -C "$LUCI_ROOT" usr/share/rpcd/acl.d/alphawrt-homelab.json
 fi
-if [ -d "$PIHOLE_ROOT" ]; then
-	set -- "$@" -C "$PIHOLE_ROOT" usr/share/rpcd/ucode/alphawrt-pihole.uc usr/share/rpcd/acl.d/alphawrt-pihole.json usr/local/bin/pihole usr/share/pihole
-fi
 
 COPYFILE_DISABLE=1 tar --no-xattrs -czf - --exclude '._*' --exclude .DS_Store "$@" |
-	ssh "$HOST" 'tar xzf - -C / && rm -f /www/._alphawrt /www/alphawrt/._* /www/alphawrt/*/._* /usr/libexec/._alphawrt-ui /usr/libexec/rpcd/._alphawrt.wifi /usr/share/rpcd/acl.d/._alphawrt-wifi.json /usr/share/rpcd/acl.d/._alphawrt-ui.json /usr/share/rpcd/acl.d/._alphawrt-pihole.json /usr/share/rpcd/ucode/._alphawrt-pihole.uc && chown -R root:root /www/alphawrt /usr/libexec/alphawrt-ui && chmod 755 /usr/libexec/alphawrt-ui/flash && ([ ! -f /usr/libexec/rpcd/alphawrt.wifi ] || (chown root:root /usr/libexec/rpcd/alphawrt.wifi && chmod 755 /usr/libexec/rpcd/alphawrt.wifi)) && ([ ! -f /usr/libexec/rpcd/alphawrt-homelab ] || (chown root:root /usr/libexec/rpcd/alphawrt-homelab && chmod 755 /usr/libexec/rpcd/alphawrt-homelab)) && ([ ! -f /usr/share/rpcd/acl.d/alphawrt-wifi.json ] || chown root:root /usr/share/rpcd/acl.d/alphawrt-wifi.json) && ([ ! -f /usr/share/rpcd/acl.d/alphawrt-homelab.json ] || chown root:root /usr/share/rpcd/acl.d/alphawrt-homelab.json) && ([ ! -f /usr/local/bin/pihole ] || (chown root:root /usr/local/bin/pihole && chmod 755 /usr/local/bin/pihole)) &&
+	ssh "$HOST" 'tar xzf - -C / && rm -f /www/._alphawrt /www/alphawrt/._* /www/alphawrt/*/._* /usr/libexec/._alphawrt-ui /usr/libexec/rpcd/._alphawrt.wifi /usr/share/rpcd/acl.d/._alphawrt-wifi.json /usr/share/rpcd/acl.d/._alphawrt-ui.json && chown -R root:root /www/alphawrt /usr/libexec/alphawrt-ui && chmod 755 /usr/libexec/alphawrt-ui/flash && ([ ! -f /usr/libexec/rpcd/alphawrt.wifi ] || (chown root:root /usr/libexec/rpcd/alphawrt.wifi && chmod 755 /usr/libexec/rpcd/alphawrt.wifi)) && ([ ! -f /usr/libexec/rpcd/alphawrt-homelab ] || (chown root:root /usr/libexec/rpcd/alphawrt-homelab && chmod 755 /usr/libexec/rpcd/alphawrt-homelab)) && ([ ! -f /usr/share/rpcd/acl.d/alphawrt-wifi.json ] || chown root:root /usr/share/rpcd/acl.d/alphawrt-wifi.json) && ([ ! -f /usr/share/rpcd/acl.d/alphawrt-homelab.json ] || chown root:root /usr/share/rpcd/acl.d/alphawrt-homelab.json) &&
 		ID=$(date +%s); rm -rf /www/alphawrt/b; mkdir /www/alphawrt/b; ln -s .. /www/alphawrt/b/$ID; echo $ID > /www/alphawrt/build.txt;
 		cp /www/alphawrt/index.html /www/index.html && /etc/init.d/rpcd reload && echo deployed'

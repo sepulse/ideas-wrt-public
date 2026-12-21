@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+# Standalone Merlin-parity DNS Director service for IDEAS WRT.
+# Applies nftables rules (table inet alphawrt_dnsdir) and dnsmasq DoH blocks
+# automatically on boot and whenever UCI dnsdirector or network changes.
+
+START=25
+USE_PROCD=1
+
+start_service() {
+	/usr/libexec/alphawrt/dnsdirector apply
+}
+
+stop_service() {
+	/usr/libexec/alphawrt/dnsdirector stop
+}
+
+reload_service() {
+	/usr/libexec/alphawrt/dnsdirector apply
+}
+
+status_service() {
+	/usr/libexec/alphawrt/dnsdirector status
+}
+
+service_triggers() {
+	procd_add_reload_trigger "dnsdirector" "network"
+}
