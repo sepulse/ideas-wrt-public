@@ -1,5 +1,5 @@
 #
-# Pi-hole FTL (DNS + API + web server) for AlphaWRT.
+# Pi-hole FTL (DNS + API + web server) for IDEAS WRT.
 #
 # Upstream's armv7 release is hard-float and 25 MiB; this box runs a
 # soft-float musl userland, so FTL is built here.

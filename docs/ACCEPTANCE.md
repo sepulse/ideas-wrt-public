@@ -7,7 +7,7 @@ Run it on the exact images being released (same SHA-256 as `SHA256SUMS`), on the
 ## Before you start
 
 - [ ] **Full flash backup** of this unit, taken with `tools/dump_mtd.sh` from a RAM boot ([INSTALL.md](INSTALL.md)), SHA-256 checked, kept off the box.
-- [ ] **Stock bank intact:** `alphawrt-bootbank` shows the stock image in the other bank. Rows A10 and A11 rely on it.
+- [ ] **Stock bank intact:** `ideaswrt-bootbank` shows the stock image in the other bank. Rows A10 and A11 rely on it.
 - [ ] **UART connected** (115200 8N1, 3.3 V, [RECOVERY.md](RECOVERY.md)) and logged to a file for the whole run. U-Boot and early boot are only visible there.
 - [ ] **Previous release images** at hand (for A6 downgrade), with their SHA-256.
 - [ ] **A switched power outlet** (smart plug or power strip with a switch) for A1 and A9, so power cuts are real cuts, not `reboot`.
@@ -54,7 +54,7 @@ acceptance/<version>-<YYYYMMDD>/
 ### A1. Cold boot ×20
 - **Before:** this release installed, default or tester config saved.
 - **Do:** 20 times: switch the outlet off, wait 10 s, switch on. Don't touch anything else.
-- **Watch:** UART (`booting from Main Image` / `Slave Image`, kernel start, `procd: - init complete -`), then from a LAN client `ping 192.168.1.1` and the LuCI login page.
+- **Watch:** UART (`booting from Main Image` / `Slave Image`, kernel start, `procd: - init complete -`), then from a LAN client `ping 192.168.50.1` and the LuCI / Simple UI login page.
 - **Pass:** 20/20 boot the same bank and reach the login page; record the time from power-on to the first ping reply for each. No `Oops`, `BUG:` or `Kernel panic` in `uart.log`.
 - **Evidence:** `A1/boots.tsv` (cycle, bank, seconds to ping, LuCI OK), `uart.log`.
 
@@ -75,9 +75,9 @@ acceptance/<version>-<YYYYMMDD>/
 ### A5. sysupgrade forward (previous → this)
 - **Before:** previous release running with a non-default config (password, Wi-Fi, mode); config backup downloaded.
 - **Do:** LuCI → System → Backup / Flash Firmware with this release's `*-sysupgrade.bin`, keep settings.
-- **Watch:** UART, `cat /etc/openwrt_release`, `alphawrt-bootbank`, the settings.
+- **Watch:** UART, `cat /etc/openwrt_release`, `ideaswrt-bootbank`, the settings.
 - **Pass:** boots this release from the same bank, settings kept, the other (stock) bank unchanged.
-- **Evidence:** `A5/before.txt`, `A5/after.txt` (`openwrt_release`, `alphawrt-bootbank`, `uci show` with secrets removed).
+- **Evidence:** `A5/before.txt`, `A5/after.txt` (`openwrt_release`, `ideaswrt-bootbank`, `uci show` with secrets removed).
 
 ### A6. sysupgrade back (this → previous → this)
 - **Do:** sysupgrade to the previous release's `*-sysupgrade.bin` keeping settings, then forward again.
@@ -86,8 +86,8 @@ acceptance/<version>-<YYYYMMDD>/
 
 ### A7. Factory reset (software)
 - **Do:** `firstboot -y && reboot`.
-- **Pass:** boots with defaults (192.168.1.1, Quick Setup on first login), the overlay is fresh, the stock bank untouched.
-- **Evidence:** `A7/after.txt` (`uci show network`, `df -h /overlay`, `alphawrt-bootbank`).
+- **Pass:** boots with defaults (`192.168.50.1`, `Asia/Kuala_Lumpur` timezone, Quick Setup on first login), the overlay is fresh, the stock bank untouched.
+- **Evidence:** `A7/after.txt` (`uci show network`, `df -h /overlay`, `ideaswrt-bootbank`).
 
 ### A8. Factory reset (button)
 - **Do:** with a changed config, hold reset for 5 s or more. Separately, press it briefly once.
@@ -98,8 +98,8 @@ acceptance/<version>-<YYYYMMDD>/
 The real test of the dual bank. U-Boot checks the bank image and switches to the other bank when it can't parse it ([RECOVERY.md](RECOVERY.md)).
 - **Before:** UART logging. Backup taken (see above).
 - **Do:** start a sysupgrade of this release and cut the power at three points: just after the upload (before flashing starts), mid-write (UART shows the bank being written), and right after the write before the reboot. One cut per run, three runs. After each, power on and watch.
-- **Watch:** UART: which bank U-Boot boots and whether it switched the bootflag; then `alphawrt-bootbank`.
-- **Pass:** every run ends in a bootable system: AlphaWRT again, or stock from the other bank, from which this release reinstalls (factory image, [INSTALL.md](INSTALL.md)). Never a box that needs a flash backup restored. The bootloader, environment and calibration partitions match the backup afterwards.
+- **Watch:** UART: which bank U-Boot boots and whether it switched the bootflag; then `ideaswrt-bootbank`.
+- **Pass:** every run ends in a bootable system: IDEAS WRT again, or stock from the other bank, from which this release reinstalls (factory image, [INSTALL.md](INSTALL.md)). Never a box that needs a flash backup restored. The bootloader, environment and calibration partitions match the backup afterwards.
 - **Evidence:** `A9/cutN-uart.log`, `A9/cutN-result.txt`, `A9/mtd-compare.txt` (SHA-256 of the protected partitions against the backup).
 
 ### A10. 24 h soak
@@ -109,15 +109,15 @@ The real test of the dual bank. U-Boot checks the bank image and switches to the
 - **Evidence:** `A10/samples.tsv`, `A10/logread.log`, `A10/summary.txt` (start/end memory, drops with cause, max load, temperature if read).
 
 ### A11. Revert to stock
-- **Do:** `alphawrt-bootbank stock`, `reboot`. Then from stock, switch back the way [RECOVERY.md](RECOVERY.md) documents.
-- **Pass:** stock boots from its bank with its own settings, then AlphaWRT boots again with its settings.
-- **Evidence:** `A11/uart.log` excerpt (bank switch), stock status page screenshot with identifiers blurred, AlphaWRT `alphawrt-bootbank` after.
+- **Do:** `ideaswrt-bootbank stock`, `reboot`. Then from stock, switch back the way [RECOVERY.md](RECOVERY.md) documents.
+- **Pass:** stock boots from its bank with its own settings, then IDEAS WRT boots again with its settings.
+- **Evidence:** `A11/uart.log` excerpt (bank switch), stock status page screenshot with identifiers blurred, IDEAS WRT `ideaswrt-bootbank` after.
 
 ### A12. PON link
 - **Before:** fibre identity set for the line, fibre unplugged.
 - **Do:** plug the fibre in, then power-cycle the box once with the fibre in.
 - **Watch:** Basic → Fibre, the PON/LOS LEDs, `logread` GPON state lines.
-- **Pass:** reaches O5 both times, records the seconds to O5, received light inside the module's range, BIP/HEC counters not climbing at rest.
+- **Pass:** reaches O5 both times, records the seconds to O5, received light inside the module's range, BIP/HEC counters not climbing at rest. Also verify that switching to **AP Mode** or **Ethernet WAN** (no fibre) keeps the red `LOS` and `PON` LEDs completely off (never blinking).
 - **Evidence:** `A12/`: the Fibre diagnostics report (secrets left out by the box), the seconds to O5.
 
 ### A13. Internet over fibre
@@ -126,12 +126,12 @@ The real test of the dual bank. U-Boot checks the bank image and switches to the
 - **Evidence:** `A13/`: speed results, `ifstatus wan` without addresses.
 
 ### A14. Fresh install from the stock web UI
-The path most users take, and the one a sysupgrade (A5) doesn't cover: stock writes the bank, and AlphaWRT's first boot formats its data partition.
-- **Before:** stock running (`alphawrt-bootbank stock`, reboot), its version noted in `run.txt`. UART logging. A LAN client on DHCP.
+The path most users take, and the one a sysupgrade (A5) doesn't cover: stock writes the bank, and IDEAS WRT's first boot formats its data partition.
+- **Before:** stock running (`ideaswrt-bootbank stock`, reboot), its version noted in `run.txt`. UART logging. A LAN client on DHCP.
 - **Do:** stock web UI → firmware upgrade with this release's `*-tclinux-factory.bin`. **Don't touch the power**, even if the box looks stuck; wait at least 10 minutes. Then run Quick Setup in combo mode with the line's PPPoE account.
 - **Watch:** UART from the upload to `procd: - init complete -` (time it, and note any long pause); the client's DHCP lease and LuCI after the install and again after Quick Setup.
-- **Pass:** boots AlphaWRT from the bank stock wrote, the client gets a 192.168.1.x lease and LuCI loads, both after the install and after Quick Setup; PPPoE comes up. Record the minutes from upload to the first DHCP lease.
-- **Evidence:** `A14/uart.log`, `A14/timing.txt` (upload, reboot, init complete, first lease), `A14/after.txt` (`alphawrt-bootbank`, `ip -br addr`, `ifstatus wan` without addresses).
+- **Pass:** boots IDEAS WRT from the bank stock wrote, the client gets a `192.168.50.x` lease (`192.168.50.1`) and Simple UI / LuCI loads, both after the install and after Quick Setup; PPPoE comes up. Record the minutes from upload to the first DHCP lease.
+- **Evidence:** `A14/uart.log`, `A14/timing.txt` (upload, reboot, init complete, first lease), `A14/after.txt` (`ideaswrt-bootbank`, `ip -br addr`, `ifstatus wan` without addresses).
 
 ## Badges
 

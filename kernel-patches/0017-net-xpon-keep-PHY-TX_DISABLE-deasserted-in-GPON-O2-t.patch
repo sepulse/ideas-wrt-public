@@ -10,7 +10,7 @@ Keep both the BoB and PHY TX_DISABLE armed across O2<->O3/O4/O5 transitions (gat
 
 Signed-off-by: Matheus Sampaio Queiroga <srherobrine20@gmail.com>
 
-AlphaWRT: from airoha/kernel airoha_all 3b6beca0ea (2026-12-06), the
+IDEAS WRT: from airoha/kernel airoha_all 3b6beca0ea (2026-12-06), the
 fix-up for 0016. The SK-G7220 Black's BoB is an EN7571N.
 ---
  drivers/phy/xpon/airoha/core.c |  2 +-

@@ -4,7 +4,7 @@
 
 Calon keluaran awam untuk Skyworth GN630V AX3000 putih, EN7523. Kod sumber ini belum melalui binaan imej Linux atau ujian perkakasan. Jangan gunakan arkib sumber sebagai fail flash. Jangan gunakan pada model 2.5G. Jangan pindahkan konfigurasi atau sandaran daripada edisi sekolah.
 
-Projek ini berasingan daripada edisi sekolah. Ia menggunakan antara muka IDEAS WRT, pangkalan OpenWrt dan patch AlphaWRT dari salinan kerja berasaskan 2795024c78b93c6ce2710d0be4df45ba5eff955a. Lesen asal dan pengepala setiap fail terpakai. Rujuk [LICENSE](LICENSE).
+Projek ini berasingan daripada edisi sekolah. Ia menggunakan antara muka IDEAS WRT, pangkalan OpenWrt dan patch IDEAS WRT dari salinan kerja berasaskan 2795024c78b93c6ce2710d0be4df45ba5eff955a. Lesen asal dan pengepala setiap fail terpakai. Rujuk [LICENSE](LICENSE).
 
 Lihat [audit sebelum binaan](docs/PUBLIC-AUDIT.md) untuk keputusan ujian dan semakan sebelum flash.
 
@@ -24,8 +24,8 @@ Gunakan hos Linux dengan sistem fail peka huruf besar kecil. Kebergantungan Ubun
 ```sh
 python3 tests/check-public.py
 sh tests/public-ota.sh
-node package/alphawrt-ui/ui/check-line.mjs
-sh package/alphawrt-ui/ui/build.sh --check
+node package/ideaswrt-ui/ui/check-line.mjs
+sh package/ideaswrt-ui/ui/build.sh --check
 sh build.sh openwrt
 ```
 

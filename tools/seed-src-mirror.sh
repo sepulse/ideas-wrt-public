@@ -6,10 +6,10 @@
 # upstream (GitHub, sourceware), so only the fork commits come from sirherobrine23.com.br.
 # build.sh uses the mirrors when they exist.
 #
-#   tools/seed-src-mirror.sh [dir]     default: ~/.cache/alphawrt-src
+#   tools/seed-src-mirror.sh [dir]     default: ~/.cache/ideaswrt-src
 set -eu
 FJ=https://sirherobrine23.com.br/airoha
-DIR=${1:-$HOME/.cache/alphawrt-src}
+DIR=${1:-$HOME/.cache/ideaswrt-src}
 mkdir -p "$DIR" && cd "$DIR"
 
 # name, GitHub mirror (empty: none), branch to seed from, fork commit
@@ -21,7 +21,7 @@ seed() {
 	fi
 	[ -z "$4" ] && return
 	git -C "$1.git" fetch -q "$FJ/$1.git" "$4"
-	git -C "$1.git" update-ref refs/heads/alphawrt-pin FETCH_HEAD
+	git -C "$1.git" update-ref refs/heads/ideaswrt-pin FETCH_HEAD
 }
 
 # Note: the commits OpenNPU's Makefile pins; update with it

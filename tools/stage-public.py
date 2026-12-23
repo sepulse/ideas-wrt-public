@@ -13,8 +13,8 @@ if sys.argv[1] == "--public-key":
     sys.exit(0)
 
 root = Path(sys.argv[1])
-if root.name != "alphawrt" or not (root / "alphawrt-ui/Makefile").is_file():
-    raise SystemExit("Expected staged package/alphawrt")
+if root.name != "ideaswrt" or not (root / "ideaswrt-ui/Makefile").is_file():
+    raise SystemExit("Expected staged package/ideaswrt")
 if (root / "school-config").exists():
     raise SystemExit("Unexpected deployment package")
 for script in root.glob("*/root/**/*"):
@@ -22,9 +22,9 @@ for script in root.glob("*/root/**/*"):
         script.chmod(0o755)
 for base in ("htdocs/luci-static", "ucode/template/themes"):
     for variant in ("dark", "light"):
-        link = root / "luci-theme-alphawrt" / base / ("alphawrt-" + variant)
-        if not link.is_symlink() and link.read_bytes() == b"alphawrt":
+        link = root / "luci-theme-ideaswrt" / base / ("ideaswrt-" + variant)
+        if not link.is_symlink() and link.read_bytes() == b"ideaswrt":
             link.unlink()
-            link.symlink_to("alphawrt", target_is_directory=True)
+            link.symlink_to("ideaswrt", target_is_directory=True)
         if not link.is_dir():
             raise SystemExit(f"Invalid theme link {link}")

@@ -1,0 +1,522 @@
+#!/bin/sh
+# IDEAS WRT router telemetry, real-time traffic counters, network diagnostics,
+# syslog viewer and Wi-Fi scheduler rpcd backend. POSIX sh, strict validation.
+
+case "$1" in
+list)
+	cat <<'EOF'
+{
+	"telemetry": {},
+	"traffic": {},
+	"connections": { "limit": 50 },
+	"routes": {},
+	"traffic_history": {},
+	"ping": { "host": "String", "count": 4 },
+	"traceroute": { "host": "String" },
+	"nslookup": { "host": "String", "server": "String" },
+	"syslog": { "lines": 120, "filter": "String" },
+	"wifi_schedule_get": {},
+	"wifi_schedule_set": { "enabled": true, "off_time": "String", "on_time": "String", "days": "String", "target": "String" }
+}
+EOF
+	exit 0
+	;;
+call)
+	;;
+*)
+	exit 1
+	;;
+esac
+
+. /usr/share/libubox/jshn.sh
+
+fail() {
+	json_init
+	json_add_boolean ok 0
+	json_add_string error "$1"
+	json_dump
+	exit 0
+}
+
+valid_host() {
+	case "$1" in
+	""|-*|*..*|*[!A-Za-z0-9.:-]*) return 1 ;;
+	esac
+	[ "${#1}" -le 253 ] || return 1
+	printf '%s' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.:-]*$'
+}
+
+valid_ip() {
+	case "$1" in
+	""|-*|*[!0-9A-Fa-f.:]*) return 1 ;;
+	esac
+	[ "${#1}" -le 45 ] || return 1
+	printf '%s' "$1" | grep -Eq '^[0-9A-Fa-f][0-9A-Fa-f.:]*$'
+}
+
+valid_hhmm() {
+	printf '%s' "$1" | grep -Eq '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+}
+
+run_bounded() {
+	local secs="$1"
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout "$secs" "$@"
+	else
+		"$@"
+	fi
+}
+
+telemetry() {
+	local cores mount total used avail pct ct_count ct_max tfile tdir raw label temp_c n=0
+
+	cores=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo 1)
+	[ "$cores" -ge 1 ] 2>/dev/null || cores=1
+
+	mount=/overlay
+	if ! df -k /overlay >/dev/null 2>&1; then
+		mount=/
+	fi
+	set -- $(df -k "$mount" 2>/dev/null | awk 'NR==2 { gsub(/%/,"",$5); print $2, $3, $4, $5 }')
+	total="${1:-0}"; used="${2:-0}"; avail="${3:-0}"; pct="${4:-0}"
+
+	ct_count=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo 0)
+	ct_max=$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || echo 0)
+
+	json_init
+	json_add_boolean ok 1
+	json_add_string kernel "$(uname -r 2>/dev/null)"
+	json_add_int cpu_cores "$cores"
+
+	json_add_object flash
+	json_add_string mount "$mount"
+	json_add_int total_kb "${total:-0}"
+	json_add_int used_kb "${used:-0}"
+	json_add_int avail_kb "${avail:-0}"
+	json_add_int pct "${pct:-0}"
+	json_close_object
+
+	json_add_object conntrack
+	json_add_int count "${ct_count:-0}"
+	json_add_int max "${ct_max:-0}"
+	json_close_object
+
+	json_add_array temps
+	for tfile in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp*_input; do
+		[ -r "$tfile" ] || continue
+		[ "$n" -lt 6 ] || break
+		raw=$(cat "$tfile" 2>/dev/null)
+		case "$raw" in
+		""|*[!0-9-]*) continue ;;
+		esac
+		[ "$raw" -ge 1000 ] && [ "$raw" -le 150000 ] || continue
+		tdir="${tfile%/*}"
+		label=""
+		if [ -r "$tdir/type" ]; then
+			label=$(cat "$tdir/type" 2>/dev/null)
+		elif [ -r "$tdir/name" ]; then
+			label=$(cat "$tdir/name" 2>/dev/null)
+		fi
+		[ -n "$label" ] || label="Sensor $((n + 1))"
+		temp_c=$(awk -v v="$raw" 'BEGIN { printf "%.1f", v / 1000 }')
+		json_add_object ""
+		json_add_string label "$label"
+		json_add_string temp_c "$temp_c"
+		json_close_object
+		n=$((n + 1))
+	done
+	json_close_array
+	json_dump
+}
+
+traffic() {
+	local mode wan_dev ts_ms
+
+	mode=$(uci -q get ideaswrt.setup.mode 2>/dev/null)
+	if [ "$mode" = ap ] || { [ "$(uci -q get network.lan.proto 2>/dev/null)" = dhcp ] && [ "$(uci -q get dhcp.lan.ignore 2>/dev/null)" = 1 ]; }; then
+		wan_dev=br-lan
+	else
+		wan_dev=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -q -e '@.l3_device' -e '@.device' | head -n1)
+		[ -n "$wan_dev" ] || wan_dev=$(uci -q get network.wan.device 2>/dev/null)
+	fi
+	ts_ms=$(awk '{ printf "%.0f", $1 * 1000 }' /proc/uptime 2>/dev/null)
+	[ -n "$ts_ms" ] || ts_ms=0
+
+	# Emit 64-bit byte counters directly as JSON numbers (jshn ints are 32-bit on ARM32).
+	awk -v wan="$wan_dev" -v ts="$ts_ms" '
+		BEGIN {
+			gsub(/[^A-Za-z0-9._-]/, "", wan)
+			printf "{\"ok\":true,\"ts_ms\":%s,\"wan_dev\":\"%s\",\"interfaces\":[", ts, wan
+			n = 0
+		}
+		NR > 2 {
+			sub(/^[ \t]+/, "")
+			split($0, p, ":")
+			dev = p[1]
+			if (dev == "lo" || dev == "") next
+			if (dev != wan && dev !~ /^(br-lan|br-guest|wan|eth[0-9]|lan[0-9]|pon[0-9]|pppoe-|wg[0-9]|phy[0-9]|wlan[0-9])/) next
+			split(p[2], f)
+			if (n++) printf ","
+			gsub(/[^A-Za-z0-9._-]/, "", dev)
+			printf "{\"name\":\"%s\",\"rx_bytes\":%s,\"rx_packets\":%s,\"tx_bytes\":%s,\"tx_packets\":%s}", dev, f[1], f[2], f[9], f[10]
+		}
+		END { print "]}" }
+	' /proc/net/dev
+}
+
+do_connections() {
+	local input limit
+
+	read -r input
+	json_load "$input" 2>/dev/null || true
+	json_get_var limit limit
+	case "$limit" in
+	""|*[!0-9]*) limit=50 ;;
+	esac
+	[ "$limit" -lt 1 ] && limit=1
+	[ "$limit" -gt 100 ] && limit=100
+
+	if [ ! -r /proc/net/nf_conntrack ]; then
+		printf '{"ok":true,"total":0,"flows":[]}\n'
+		return 0
+	fi
+
+	awk -v limit="$limit" '
+		{
+			proto = $3
+			state = ""
+			src = ""; sport = ""; dst = ""; dport = ""
+			bytes = 0; pkts = 0
+			offload = 0; assured = 0; unreplied = 0
+			if ($6 !~ /=/ && $6 !~ /^\[/) state = $6
+			for (i = 6; i <= NF; i++) {
+				if ($i ~ /^src=/ && src == "") src = substr($i, 5)
+				else if ($i ~ /^dst=/ && dst == "") dst = substr($i, 5)
+				else if ($i ~ /^sport=/ && sport == "") sport = substr($i, 7)
+				else if ($i ~ /^dport=/ && dport == "") dport = substr($i, 7)
+				else if ($i ~ /^bytes=/) bytes += substr($i, 7) + 0
+				else if ($i ~ /^packets=/) pkts += substr($i, 9) + 0
+				else if ($i == "[OFFLOAD]" || $i == "[HW_OFFLOAD]") offload = 1
+				else if ($i == "[ASSURED]") assured = 1
+				else if ($i == "[UNREPLIED]") unreplied = 1
+			}
+			if (state == "") {
+				if (offload) state = "OFFLOAD"
+				else if (assured) state = "ASSURED"
+				else if (unreplied) state = "UNREPLIED"
+			}
+			gsub(/[^A-Za-z0-9._:-]/, "", proto)
+			gsub(/[^A-Za-z0-9._:-]/, "", state)
+			gsub(/[^A-Za-z0-9._:-]/, "", src)
+			gsub(/[^0-9]/, "", sport)
+			gsub(/[^A-Za-z0-9._:-]/, "", dst)
+			gsub(/[^0-9]/, "", dport)
+			total++
+			if (k < limit || bytes > top_b[k]) {
+				pos = (k < limit) ? ++k : k
+				while (pos > 1 && bytes > top_b[pos - 1]) {
+					top_b[pos] = top_b[pos - 1]
+					top_row[pos] = top_row[pos - 1]
+					pos--
+				}
+				top_b[pos] = bytes
+				top_row[pos] = sprintf("{\"proto\":\"%s\",\"state\":\"%s\",\"src\":\"%s\",\"sport\":\"%s\",\"dst\":\"%s\",\"dport\":\"%s\",\"bytes\":%.0f,\"packets\":%.0f}",
+					proto, state, src, sport, dst, dport, bytes, pkts)
+			}
+		}
+		END {
+			printf "{\"ok\":true,\"total\":%d,\"flows\":[", total + 0
+			for (i = 1; i <= k; i++) {
+				if (i > 1) printf ","
+				printf "%s", top_row[i]
+			}
+			print "]}"
+		}
+	' /proc/net/nf_conntrack
+}
+
+parse_routes_json() {
+	awk '
+		function esc(s) {
+			gsub(/\\/, "\\\\", s)
+			gsub(/"/, "\\\"", s)
+			gsub(/[\001-\037\177]/, "", s)
+			return s
+		}
+		BEGIN { printf "["; n = 0 }
+		NF > 0 {
+			gw = ""; dev = ""; metric = ""
+			if ($1 ~ /^(unicast|local|broadcast|multicast|throw|unreachable|prohibit|blackhole|nat)$/ && NF >= 2) {
+				dst = $1 " " $2; i = 3
+			} else {
+				dst = $1; i = 2
+			}
+			for (; i <= NF; i++) {
+				if ($i == "via" && i < NF) gw = $(++i)
+				else if ($i == "dev" && i < NF) dev = $(++i)
+				else if ($i == "metric" && i < NF) metric = $(++i)
+			}
+			if (n++) printf ","
+			printf "{\"dst\":\"%s\",\"gw\":\"%s\",\"dev\":\"%s\",\"metric\":\"%s\"}", esc(dst), esc(gw), esc(dev), esc(metric)
+		}
+		END { printf "]" }
+	'
+}
+
+parse_neigh_json() {
+	awk '
+		function esc(s) {
+			gsub(/\\/, "\\\\", s)
+			gsub(/"/, "\\\"", s)
+			gsub(/[\001-\037\177]/, "", s)
+			return s
+		}
+		BEGIN { printf "["; n = 0 }
+		NF > 0 {
+			ip = $1; mac = ""; dev = ""; state = ""
+			for (i = 2; i <= NF; i++) {
+				if ($i == "dev" && i < NF) dev = $(++i)
+				else if ($i == "lladdr" && i < NF) mac = $(++i)
+				else if ($i ~ /^(REACHABLE|STALE|DELAY|PROBE|FAILED|PERMANENT|NOARP|INCOMPLETE|NONE)$/) state = $i
+			}
+			if (state == "" && NF >= 2 && $NF != dev && $NF != mac && $NF != "router") state = $NF
+			if (n++) printf ","
+			printf "{\"ip\":\"%s\",\"mac\":\"%s\",\"dev\":\"%s\",\"state\":\"%s\"}", esc(ip), esc(mac), esc(dev), esc(state)
+		}
+		END { printf "]" }
+	'
+}
+
+do_routes() {
+	local r4="[]" r6="[]" ng="[]"
+
+	if command -v ip >/dev/null 2>&1; then
+		r4=$(ip -4 route show 2>/dev/null | parse_routes_json)
+		r6=$(ip -6 route show 2>/dev/null | parse_routes_json)
+		ng=$(ip neigh show 2>/dev/null | parse_neigh_json)
+	fi
+	[ -n "$r4" ] || r4="[]"
+	[ -n "$r6" ] || r6="[]"
+	[ -n "$ng" ] || ng="[]"
+	printf '{"ok":true,"routes4":%s,"routes6":%s,"neigh":%s}\n' "$r4" "$r6" "$ng"
+}
+
+do_traffic_history() {
+	local hist=/tmp/ideaswrt/traf.hist
+
+	if [ ! -r "$hist" ]; then
+		printf '{"ok":true,"interval_s":60,"points":[]}\n'
+		return 0
+	fi
+	awk '
+		BEGIN { printf "{\"ok\":true,\"interval_s\":60,\"points\":["; n = 0 }
+		$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {
+			if (n++) printf ","
+			printf "{\"ts\":%s,\"rx_bps\":%s,\"tx_bps\":%s}", $1, $2, $3
+		}
+		END { print "]}" }
+	' "$hist"
+}
+
+do_ping() {
+	local input host count out rc
+
+	read -r input
+	json_load "$input" 2>/dev/null || fail "invalid_request"
+	json_get_var host host
+	json_get_var count count
+	valid_host "$host" || fail "invalid_host"
+	case "$count" in
+	""|*[!0-9]*) count=4 ;;
+	esac
+	[ "$count" -lt 1 ] && count=1
+	[ "$count" -gt 10 ] && count=10
+
+	out=$(run_bounded 15 ping -c "$count" -W 2 "$host" 2>&1)
+	rc=$?
+	json_init
+	json_add_boolean ok 1
+	json_add_int exit_code "$rc"
+	json_add_string command "ping -c $count -W 2 $host"
+	json_add_string output "$out"
+	json_dump
+}
+
+do_traceroute() {
+	local input host cmd out rc
+
+	read -r input
+	json_load "$input" 2>/dev/null || fail "invalid_request"
+	json_get_var host host
+	valid_host "$host" || fail "invalid_host"
+
+	cmd=traceroute
+	case "$host" in
+	*:*) command -v traceroute6 >/dev/null 2>&1 && cmd=traceroute6 ;;
+	esac
+	command -v "$cmd" >/dev/null 2>&1 || fail "traceroute_unavailable"
+
+	out=$(run_bounded 20 "$cmd" -n -m 15 -w 2 -q 1 "$host" 2>&1)
+	rc=$?
+	json_init
+	json_add_boolean ok 1
+	json_add_int exit_code "$rc"
+	json_add_string command "$cmd -n -m 15 -w 2 -q 1 $host"
+	json_add_string output "$out"
+	json_dump
+}
+
+do_nslookup() {
+	local input host server out rc cmd_str
+
+	read -r input
+	json_load "$input" 2>/dev/null || fail "invalid_request"
+	json_get_var host host
+	json_get_var server server
+	valid_host "$host" || fail "invalid_host"
+	if [ -n "$server" ]; then
+		valid_ip "$server" || fail "invalid_server"
+	fi
+	command -v nslookup >/dev/null 2>&1 || fail "nslookup_unavailable"
+
+	if [ -n "$server" ]; then
+		cmd_str="nslookup $host $server"
+		out=$(run_bounded 10 nslookup "$host" "$server" 2>&1)
+		rc=$?
+	else
+		cmd_str="nslookup $host"
+		out=$(run_bounded 10 nslookup "$host" 2>&1)
+		rc=$?
+	fi
+	json_init
+	json_add_boolean ok 1
+	json_add_int exit_code "$rc"
+	json_add_string command "$cmd_str"
+	json_add_string output "$out"
+	json_dump
+}
+
+do_syslog() {
+	local input lines filter
+
+	read -r input
+	json_load "$input" 2>/dev/null || true
+	json_get_var lines lines
+	json_get_var filter filter
+	case "$lines" in
+	""|*[!0-9]*) lines=120 ;;
+	esac
+	[ "$lines" -lt 10 ] && lines=10
+	[ "$lines" -gt 300 ] && lines=300
+	command -v logread >/dev/null 2>&1 || fail "logread_unavailable"
+
+	logread -l "$lines" 2>/dev/null | FILTER="$filter" awk '
+		BEGIN { printf "{\"ok\":true,\"lines\":["; n = 0; lq = tolower(ENVIRON["FILTER"]) }
+		{
+			if (lq != "" && index(tolower($0), lq) == 0) next
+			gsub(/\\/, "\\\\")
+			gsub(/"/, "\\\"")
+			gsub(/\t/, " ")
+			gsub(/\r/, "")
+			gsub(/[\001-\037\177]/, "")
+			if (n++) printf ","
+			printf "\"%s\"", $0
+		}
+		END { print "]}" }
+	'
+}
+
+wifi_schedule_get() {
+	local en off_t on_t days target
+
+	en=$(uci -q get ideaswrt.wifi_schedule.enabled)
+	off_t=$(uci -q get ideaswrt.wifi_schedule.off_time)
+	on_t=$(uci -q get ideaswrt.wifi_schedule.on_time)
+	days=$(uci -q get ideaswrt.wifi_schedule.days)
+	target=$(uci -q get ideaswrt.wifi_schedule.target)
+
+	json_init
+	json_add_boolean ok 1
+	json_add_boolean enabled "$([ "$en" = 1 ] && echo 1 || echo 0)"
+	json_add_string off_time "${off_t:-23:30}"
+	json_add_string on_time "${on_t:-06:30}"
+	json_add_string days "${days:-*}"
+	json_add_string target "${target:-all}"
+	json_dump
+}
+
+wifi_schedule_set() {
+	local input enabled off_t on_t days off_days on_days target off_h off_m on_h on_m cron=/etc/crontabs/root tmp
+
+	read -r input
+	json_load "$input" 2>/dev/null || fail "invalid_request"
+	json_get_vars enabled off_time on_time days target
+	off_t="$off_time"
+	on_t="$on_time"
+
+	case "$enabled" in
+	1|true|yes|on) enabled=1 ;;
+	*) enabled=0 ;;
+	esac
+	valid_hhmm "$off_t" || fail "invalid_off_time"
+	valid_hhmm "$on_t" || fail "invalid_on_time"
+	[ "$off_t" != "$on_t" ] || fail "same_time"
+	case "$days" in
+	"*"|[0-7]|[0-7],[0-7]*)
+		[ "$days" = "*" ] || printf '%s' "$days" | grep -Eq '^[0-7](,[0-7])*$' || fail "invalid_days"
+		;;
+	*) fail "invalid_days" ;;
+	esac
+	case "$target" in
+	all|guest|2g|5g) ;;
+	*) fail "invalid_target" ;;
+	esac
+
+	if [ -x /usr/libexec/ideaswrt-ui/wifi-sched ]; then
+		off_days=$(/usr/libexec/ideaswrt-ui/wifi-sched shift-days 00:00 00:01 "$days")
+		on_days=$(/usr/libexec/ideaswrt-ui/wifi-sched shift-days "$off_t" "$on_t" "$days")
+	else
+		off_days=$(awk -v days="$days" 'BEGIN { if (days == "*") { print "*"; exit } n = split(days, ds, ","); for (i = 1; i <= n; i++) if (ds[i] ~ /^[0-7]$/) seen[(ds[i] + 0) % 7] = 1; out = ""; for (d = 0; d <= 6; d++) if (seen[d]) out = (out == "" ? d : out "," d); print out }')
+		on_days=$(awk -v off="$off_t" -v on="$on_t" -v days="$days" 'BEGIN { if (days == "*") { print "*"; exit } split(off, a, ":"); split(on, b, ":"); s = ((a[1] + 0) * 60 + (a[2] + 0) > (b[1] + 0) * 60 + (b[2] + 0)) ? 1 : 0; n = split(days, ds, ","); for (i = 1; i <= n; i++) if (ds[i] ~ /^[0-7]$/) seen[((ds[i] + 0) % 7 + s) % 7] = 1; out = ""; for (d = 0; d <= 6; d++) if (seen[d]) out = (out == "" ? d : out "," d); print out }')
+	fi
+	[ -n "$off_days" ] || fail "invalid_days"
+	[ -n "$on_days" ] || fail "invalid_days"
+
+	uci -q get ideaswrt.wifi_schedule >/dev/null || uci set ideaswrt.wifi_schedule=wifi_schedule
+	uci set ideaswrt.wifi_schedule.enabled="$enabled"
+	uci set ideaswrt.wifi_schedule.off_time="$off_t"
+	uci set ideaswrt.wifi_schedule.on_time="$on_t"
+	uci set ideaswrt.wifi_schedule.days="$off_days"
+	uci set ideaswrt.wifi_schedule.target="$target"
+	uci commit ideaswrt
+
+	mkdir -p /etc/crontabs
+	tmp="/tmp/ideaswrt-cron.$$"
+	[ -f "$cron" ] && grep -v '# ideaswrt-wifi-sched' "$cron" > "$tmp" 2>/dev/null || : > "$tmp"
+	if [ "$enabled" = 1 ]; then
+		off_h=${off_t%:*}; off_h=${off_h#0}; [ -n "$off_h" ] || off_h=0
+		off_m=${off_t#*:}; off_m=${off_m#0}; [ -n "$off_m" ] || off_m=0
+		on_h=${on_t%:*}; on_h=${on_h#0}; [ -n "$on_h" ] || on_h=0
+		on_m=${on_t#*:}; on_m=${on_m#0}; [ -n "$on_m" ] || on_m=0
+		printf '%d %d * * %s /usr/libexec/ideaswrt-ui/wifi-sched off # ideaswrt-wifi-sched\n' "$off_m" "$off_h" "$off_days" >> "$tmp"
+		printf '%d %d * * %s /usr/libexec/ideaswrt-ui/wifi-sched on # ideaswrt-wifi-sched\n' "$on_m" "$on_h" "$on_days" >> "$tmp"
+	fi
+	mv "$tmp" "$cron"
+	[ -x /etc/init.d/cron ] && /etc/init.d/cron restart >/dev/null 2>&1 || true
+	[ "$enabled" = 0 ] && [ -s /etc/ideaswrt-wifi-sched.state ] && [ -x /usr/libexec/ideaswrt-ui/wifi-sched ] && /usr/libexec/ideaswrt-ui/wifi-sched on >/dev/null 2>&1 || true
+
+	wifi_schedule_get
+}
+
+case "$2" in
+telemetry|traffic|wifi_schedule_get|wifi_schedule_set) "$2" ;;
+connections) do_connections ;;
+routes) do_routes ;;
+traffic_history) do_traffic_history ;;
+ping) do_ping ;;
+traceroute) do_traceroute ;;
+nslookup) do_nslookup ;;
+syslog) do_syslog ;;
+*) fail "unknown_method" ;;
+esac

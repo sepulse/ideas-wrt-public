@@ -4,13 +4,13 @@ Date: Sun, 25 Oct 2026 11:02:07 +0800
 Subject: [PATCH] airoha: en7523: gn630v: keep dnsproxy out of the system log
 
 ---
- .../en7523/base-files/etc/uci-defaults/95_alphawrt_dns     | 7 +++++++
+ .../en7523/base-files/etc/uci-defaults/95_ideaswrt_dns     | 7 +++++++
  1 file changed, 7 insertions(+)
 
-diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
+diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
 index c83f54056d..f43b426d92 100755
---- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
-+++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
+--- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
++++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
 @@ -5,6 +5,10 @@
  # with DNS-over-TLS as the fallback. The plain bootstrap servers only resolve
  # the upstreams' own names.

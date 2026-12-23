@@ -1262,8 +1262,10 @@
         <p class="hero-lead">
           Laporan status terkini <strong>IDEAS WRT <code>1.0.0-public-rc1</code></strong> bagi penghala GPON
           <strong>Skyworth GN630V AX3000 (Putih · Airoha EN7523)</strong> selepas penyempurnaan keempat-empat trek
-          <strong>Naik Taraf Fasa 3</strong> (enjin DNS Director kendiri tanpa Pi-hole, pembaikan kestabilan P0/P1, Simple UI
-          <code>#/dns</code> + Netstat/Routes/24j dalam bajet 128 KiB, dan pembersihan sisa Pi-hole pada laman web &amp; skrip video).
+          <strong>Naik Taraf Fasa 3</strong> serta penambahbaikan <strong>Fasa 3.1 hasil ujian perkakasan sebenar</strong>
+          (DNS Director kendiri tanpa Pi-hole, pembaikan kestabilan P0/P1, Simple UI <code>#/dns</code> + Netstat/Routes/24j,
+          IP lalai <code>192.168.50.1</code> &amp; sandaran AP <code>192.168.50.254</code>, Quick Setup Mod Router/AP DHCP &amp; IP Statik,
+          LED <code>LOS</code> senyap dalam mod AP/Ethernet, serta zon masa <code>Asia/Kuala_Lumpur</code>).
         </p>
         <div class="hero-meta">
           <span><strong>Sasaran:</strong> <code>airoha/en7523</code> (2&times; Cortex-A53 AArch32, 512 MB DDR, 256 MiB SPI-NAND)</span>
@@ -1328,10 +1330,11 @@
         </div>
         <p>
           Keempat-empat trek Fasa 3 telah disiapkan tanpa memasukkan Pi-hole ke dalam binaan lalai 14 MiB:
-          <strong>(1)</strong> Backend <code>table inet alphawrt_dnsdir</code> kendiri (<code>dstnat</code> Port 53 + <code>forward filter - 10</code> Port 853/IPv6 anti-bocor + DoH NXDOMAIN);
+          <strong>(1)</strong> Backend <code>table inet ideaswrt_dnsdir</code> kendiri (<code>dstnat</code> Port 53 + <code>forward filter - 10</code> Port 853/IPv6 anti-bocor + DoH NXDOMAIN);
           <strong>(2)</strong> Simple UI <code>#/dns</code> + modal <code>Devices</code> + suis atomik SQM/offload + Netstat/Routes/24j Trafik dalam bajet <code>130,193 B</code>;
           <strong>(3)</strong> Kestabilan 24/7 (<code>respawn 3600 5 0</code>, sync flash 12j, pembaikan overnight <code>wifi-sched</code>, <code>etherwake</code> + <code>ddns-scripts</code>);
-          <strong>(4)</strong> Sifar rujukan Pi-hole/Speedtest yang tinggal pada <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>.
+          <strong>(4)</strong> Sifar rujukan Pi-hole/Speedtest yang tinggal pada <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>;
+          <strong>(5) Fasa 3.1 (Maklum Balas Perkakasan Sebenar):</strong> IP LAN lalai <code>192.168.50.1</code> (sandaran AP <code>192.168.50.254</code>), zon masa <code>Asia/Kuala_Lumpur</code>, Quick Setup pilihan Mod Router / Mod AP (DHCP atau IP Statik), serta penyahaktifan automatik LED merah <code>LOS</code>/<code>PON</code> dalam mod AP &amp; Ethernet WAN.
           Langkah seterusnya ialah <strong>binaan semula CI Linux</strong> dan <strong>ujian perkakasan HIL A1–A14</strong> pada GN630V sebenar.
         </p>
       </div>
@@ -1386,7 +1389,7 @@
         <div class="table-card-head">
           <div>
             <h3>Jadual Penuh Profil ISP Malaysia &amp; Serantau (16 Profil)</h3>
-            <span style="font-size:13px;color:var(--secondary)">Sumber: <code>package/luci-app-alphawrt/root/usr/share/alphawrt/isp.json</code> &amp; <code>docs/ISP-MALAYSIA.md</code> (14 Malaysia + 1 Filipina + 1 Manual)</span>
+            <span style="font-size:13px;color:var(--secondary)">Sumber: <code>package/luci-app-ideaswrt/root/usr/share/ideaswrt/isp.json</code> &amp; <code>docs/ISP-MALAYSIA.md</code> (14 Malaysia + 1 Filipina + 1 Manual)</span>
           </div>
           <div class="filter-group no-print" id="ispFilters">
             <button type="button" class="filter-btn active" data-isp="all">Semua (16)</button>
@@ -1433,12 +1436,12 @@
         <p>
           <strong>Sebelum Fasa 3:</strong> <code>lib/dns.js</code> hanyalah pemilih <em>upstream forwarder</em> global bagi <code>dnsmasq</code>
           yang menjatuhkan pratetap kepada UDP/53 tanpa enkripsi, manakala semua logik pintasan Port 53/853/DoH terperangkap di dalam pakej
-          tidak dipasang <code>package/alphawrt-pihole/</code>.
+          tidak dipasang <code>package/ideaswrt-pihole/</code>.
         </p>
         <p>
           <strong>Selepas Fasa 3 (Terkini):</strong> IDEAS WRT kini mempunyai enjin DNS Director kendiri penuh tanpa Pi-hole
-          (<code>/etc/config/dnsdirector</code>, <code>/usr/libexec/alphawrt/dnsdirector</code>, <code>dnsdirector.fw4</code>,
-          <code>alphawrt-dnsdirector</code>, <code>96_alphawrt_dnsdirector</code>, <code>pages/dns.js</code>, <code>lib/dns.js</code>) yang lulus
+          (<code>/etc/config/dnsdirector</code>, <code>/usr/libexec/ideaswrt/dnsdirector</code>, <code>dnsdirector.fw4</code>,
+          <code>ideaswrt-dnsdirector</code>, <code>96_ideaswrt_dnsdirector</code>, <code>pages/dns.js</code>, <code>lib/dns.js</code>) yang lulus
           <strong>52/52 ujian asersi fungsian</strong> dan <code>sh -n</code>. Semua pratetap kini mengkonfigurasi <code>dnsproxy</code>
           secara terenkripsi (DoH/HTTP3/DoQ/DoT), menyokong peraturan per-MAC + Global + 3 slot Custom + Hairpin NAT + Anti-Pintas Port 853/DoH,
           dan dilindungi daripada pintasan EN7523 PPE pada <code>priority filter - 10</code>.
@@ -1482,13 +1485,13 @@
               <tr>
                 <td>Pintasan Port 53 (IPv4 + IPv6, Guest &amp; Hairpin)</td>
                 <td><code>PREROUTING DNAT</code> IPv4 (+ hairpin SNAT jika sasaran dalam LAN); IPv6 dihadkan mengikut cabang.</td>
-                <td><strong>Terlaksana.</strong> <code>table inet alphawrt_dnsdir</code> meliputi <code>br-lan</code> &amp; <code>br-guest</code>: IPv4 <code>redirect :53</code> / <code>dnat</code> + <code>postrouting</code> hairpin masquerade &amp; pengawal gelung jika sasaran dalam subnet LAN/Guest; IPv6 <code>redirect :53</code> (<code>router</code>) atau REJECT pada <code>forward</code>+<code>input</code> bagi sasaran IPv4 sahaja (sifar kebocoran dual-stack). Dinyahaktifkan secara automatik dalam mod AP/bridge.</td>
+                <td><strong>Terlaksana.</strong> <code>table inet ideaswrt_dnsdir</code> meliputi <code>br-lan</code> &amp; <code>br-guest</code>: IPv4 <code>redirect :53</code> / <code>dnat</code> + <code>postrouting</code> hairpin masquerade &amp; pengawal gelung jika sasaran dalam subnet LAN/Guest; IPv6 <code>redirect :53</code> (<code>router</code>) atau REJECT pada <code>forward</code>+<code>input</code> bagi sasaran IPv4 sahaja (sifar kebocoran dual-stack). Dinyahaktifkan secara automatik dalam mod AP/bridge.</td>
                 <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
               </tr>
               <tr>
                 <td>Anti-Pintas Port 853 (DoT/DoQ) &amp; DoH</td>
                 <td>DNS Director tidak menyahsulit 853; perlukan peraturan tembok api berasingan.</td>
-                <td><strong>Terlaksana (Lebih Baik).</strong> <code>strict_dot=1</code> menolak TCP/UDP 853 di <code>forward</code> &amp; <code>input</code> (mengecualikan MAC <code>no_redir</code> &amp; IP DNS tempatan). <code>block_doh=1</code> menjana <code>/tmp/dnsmasq.d/alphawrt-dnsdirector.conf</code> (+ <code>conf-dir</code> per-instans OpenWrt) menyekat Firefox canary, iCloud Private Relay &amp; 19 hos DoH, dimuat semula hanya bila berubah.</td>
+                <td><strong>Terlaksana (Lebih Baik).</strong> <code>strict_dot=1</code> menolak TCP/UDP 853 di <code>forward</code> &amp; <code>input</code> (mengecualikan MAC <code>no_redir</code> &amp; IP DNS tempatan). <code>block_doh=1</code> menjana <code>/tmp/dnsmasq.d/ideaswrt-dnsdirector.conf</code> (+ <code>conf-dir</code> per-instans OpenWrt) menyekat Firefox canary, iCloud Private Relay &amp; 19 hos DoH, dimuat semula hanya bila berubah.</td>
                 <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
               </tr>
               <tr>
@@ -1506,7 +1509,7 @@
               <tr>
                 <td>Interaksi PPE Hardware Offload</td>
                 <td>Flow Cache Broadcom membenarkan <code>PREROUTING</code> DNAT &amp; sekatan forward.</td>
-                <td><strong>Terlaksana.</strong> Rantai <code>forward</code> &amp; <code>input</code> diletakkan pada <strong><code>priority filter - 10</code></strong> — mendahului <code>table inet alphawrt_hw</code> (<code>filter - 1</code>) supaya EN7523 PPE tidak boleh memintas sekatan Port 853 atau anti-bocor IPv6.</td>
+                <td><strong>Terlaksana.</strong> Rantai <code>forward</code> &amp; <code>input</code> diletakkan pada <strong><code>priority filter - 10</code></strong> — mendahului <code>table inet ideaswrt_hw</code> (<code>filter - 1</code>) supaya EN7523 PPE tidak boleh memintas sekatan Port 853 atau anti-bocor IPv6.</td>
                 <td><span class="badge badge-ok">Setara / Lebih Baik</span></td>
               </tr>
               <tr>
@@ -1535,13 +1538,13 @@
           </div>
           <div class="flow-step">
             <span class="flow-step-tag">2. prerouting · dstnat</span>
-            <h4><code>table inet alphawrt_dnsdir</code></h4>
+            <h4><code>table inet ideaswrt_dnsdir</code></h4>
             <p>Nilai peraturan per-MAC dahulu (<code>no_redir &rarr; return</code>, MAC khas &rarr; DNAT sasaran), kemudian mod Global; <code>postrouting</code> hairpin masquerade jika sasaran dalam subnet LAN/Guest.</p>
           </div>
           <div class="flow-step">
             <span class="flow-step-tag">3. forward &amp; input · filter - 10</span>
             <h4>Anti-Pintas Mendahului PPE</h4>
-            <p>Berjalan <strong>sebelum</strong> <code>alphawrt_hw</code> (<code>filter - 1</code>): REJECT TCP/UDP <code>853</code> &amp; anti-bocor IPv6 Port 53 sambil mengecualikan MAC <code>no_redir</code>.</p>
+            <p>Berjalan <strong>sebelum</strong> <code>ideaswrt_hw</code> (<code>filter - 1</code>): REJECT TCP/UDP <code>853</code> &amp; anti-bocor IPv6 Port 53 sambil mengecualikan MAC <code>no_redir</code>.</p>
           </div>
           <div class="flow-step">
             <span class="flow-step-tag">4. Resolver Berenkripsi</span>
@@ -1553,15 +1556,15 @@
         <div class="arch-pillars">
           <div class="arch-pillar">
             <strong>Fail Backend &amp; Trigger procd</strong>
-            <code>etc/config/dnsdirector</code>, <code>usr/libexec/alphawrt/dnsdirector</code>, <code>usr/share/alphawrt/dnsdirector.fw4</code>, <code>etc/init.d/alphawrt-dnsdirector</code> (<code>START=25</code>, reload trigger <code>dnsdirector</code> &amp; <code>network</code>), <code>96_alphawrt_dnsdirector</code>.
+            <code>etc/config/dnsdirector</code>, <code>usr/libexec/ideaswrt/dnsdirector</code>, <code>usr/share/ideaswrt/dnsdirector.fw4</code>, <code>etc/init.d/ideaswrt-dnsdirector</code> (<code>START=25</code>, reload trigger <code>dnsdirector</code> &amp; <code>network</code>), <code>96_ideaswrt_dnsdirector</code>.
           </div>
           <div class="arch-pillar">
             <strong>Antara Muka Simple UI</strong>
-            Halaman penuh <code>pages/dns.js</code> (<code>#/dns</code>), kad status langsung <code>home.js</code> &amp; <code>network.js</code>, pemilih pantas per-peranti di <code>pages/devices.js</code>, dan ACL dikemas kini di <code>alphawrt-ui.json</code>.
+            Halaman penuh <code>pages/dns.js</code> (<code>#/dns</code>), kad status langsung <code>home.js</code> &amp; <code>network.js</code>, pemilih pantas per-peranti di <code>pages/devices.js</code>, dan ACL dikemas kini di <code>ideaswrt-ui.json</code>.
           </div>
           <div class="arch-pillar">
             <strong>Pembersihan Sisa Pi-hole</strong>
-            <code>pages/pihole.js</code> &amp; polling 5s <code>alphawrt-pihole</code> telah dibuang (lencongan <code>#/pihole &rarr; #/dns</code> dikekalkan di <code>app.js:261–262</code>); 0 rujukan Pi-hole dalam <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>.
+            <code>pages/pihole.js</code> &amp; polling 5s <code>ideaswrt-pihole</code> telah dibuang (lencongan <code>#/pihole &rarr; #/dns</code> dikekalkan di <code>app.js:261–262</code>); 0 rujukan Pi-hole dalam <code>site/ideaswrt/</code> &amp; skrip <code>video-studio/</code>.
           </div>
         </div>
       </div>
@@ -1621,8 +1624,8 @@
           <h3><span class="badge badge-ok">Kekuatan</span> Tempat IDEAS WRT Setara / Mengatasi Merlin (EN7523)</h3>
           <ul class="clean-list">
             <li><strong>Disiplin Datapath &amp; Penimbal QDMA:</strong> Gelang RX QDMA dibesarkan (<code>kernel-patches/0002</code>: Ring 0 <code>512&rarr;1024</code>, Ring 4 <code>16&rarr;128</code>), pengemudian IRQ/RPS dwi-teras, PPE Offload IPv4/IPv6 + L2B + Wi-Fi WED (~950/800 Mbps), dan suis atomik SQM/offload dalam <code>lib/sqm.js</code>.</li>
-            <li><strong>Penyeliaan Daemon, Memori &amp; Flash:</strong> <code>vm.min_free_kbytes=30000</code>, <code>nf_conntrack_max=65536</code>, <code>panic_on_oops=1</code> + <code>panic=5</code>, syslog RAM 512 KiB, <strong>infinite respawn <code>3600 5 0</code></strong> merentas <code>dnsmasq</code>, <code>dnsproxy</code>, <code>alphawrt-linemon</code> &amp; <code>alphawrt-chanheal</code>, serta sync flash 12 jam (sifar <code>sync</code> rutin).</li>
-            <li><strong>Daya Tahan GPON &amp; ISP Malaysia (Mengatasi Merlin):</strong> Watchdog GPON kernel (<code>120s&rarr;960s</code>), pembaikan stall O3/O4/O5, pemulihan PADO ZTE/Unifi, penolakan awalan IPv6 basi RFC 8978 (<code>33-alphawrt-stale6</code>), penutupan bersih PPPoE LCP/PADT, dan <code>ddns-scripts</code> terbina.</li>
+            <li><strong>Penyeliaan Daemon, Memori &amp; Flash:</strong> <code>vm.min_free_kbytes=30000</code>, <code>nf_conntrack_max=65536</code>, <code>panic_on_oops=1</code> + <code>panic=5</code>, syslog RAM 512 KiB, <strong>infinite respawn <code>3600 5 0</code></strong> merentas <code>dnsmasq</code>, <code>dnsproxy</code>, <code>ideaswrt-linemon</code> &amp; <code>ideaswrt-chanheal</code>, serta sync flash 12 jam (sifar <code>sync</code> rutin).</li>
+            <li><strong>Daya Tahan GPON &amp; ISP Malaysia (Mengatasi Merlin):</strong> Watchdog GPON kernel (<code>120s&rarr;960s</code>), pembaikan stall O3/O4/O5, pemulihan PADO ZTE/Unifi, penolakan awalan IPv6 basi RFC 8978 (<code>33-ideaswrt-stale6</code>), penutupan bersih PPPoE LCP/PADT, dan <code>ddns-scripts</code> terbina.</li>
             <li><strong>Keselamatan Naik Taraf &amp; Konfigurasi (Mengatasi Merlin):</strong> Isolasi <strong>Dual-Bank A/B</strong>, pengesahan ketat <code>gn630v_check_image()</code>, auto-rollback UCI 30–90 saat, dan OTA bertandatangan Ed25519 <code>usign</code>.</li>
           </ul>
         </div>
@@ -1657,7 +1660,7 @@
             <span class="badge badge-ok">Selesai · P0</span>
           </div>
           <p class="issue-desc">
-            <code>alphawrt-linemon</code>, <code>alphawrt-chanheal</code>, dan <code>dnsproxy.init</code> (melalui tampalan <code>sed</code> idempoten dalam <code>build.sh</code>)
+            <code>ideaswrt-linemon</code>, <code>ideaswrt-chanheal</code>, dan <code>dnsproxy.init</code> (melalui tampalan <code>sed</code> idempoten dalam <code>build.sh</code>)
             kini menggunakan <code>procd_set_param respawn 3600 5 0</code> — selaras dengan <code>dnsmasq</code>.
           </p>
         </div>
@@ -1668,7 +1671,7 @@
             <span class="badge badge-ok">Selesai · P1</span>
           </div>
           <p class="issue-desc">
-            <code>alphawrt-linemon</code> menggantikan <code>touch &amp;&amp; sync</code> 30 minit dengan semakan epoch 2025: simpan sekali pada penyegerakan NTP pertama,
+            <code>ideaswrt-linemon</code> menggantikan <code>touch &amp;&amp; sync</code> 30 minit dengan semakan epoch 2025: simpan sekali pada penyegerakan NTP pertama,
             kemudian setiap <strong>12 jam</strong> sahaja (atau sejam sekali jika NTP belum segerak); sifar <code>sync</code> pada gelung biasa.
           </p>
         </div>
@@ -1737,7 +1740,7 @@
             <span class="badge badge-info">Pilihan · P2</span>
           </div>
           <p class="issue-desc">
-            <code>alphawrt-linemon</code> kekal memulihkan kegagalan PADO GPON (maks 3&times;/boot); mod WAN Ethernet atau sesi PPPoE L3 pegun belum mempunyai watchdog ping gerbang pilihan.
+            <code>ideaswrt-linemon</code> kekal memulihkan kegagalan PADO GPON (maks 3&times;/boot); mod WAN Ethernet atau sesi PPPoE L3 pegun belum mempunyai watchdog ping gerbang pilihan.
           </p>
         </div>
 
@@ -1889,23 +1892,24 @@
           cat: "1",
           name: "Isolasi Dual-Bank Flash & Penukar Bootbank A/B",
           status: "Aktif",
-          desc: "Susun atur per-bank: 6 MiB HDR2+FIT + 16 MiB SquashFS + 10 MiB UBI rootfs_data. Tidak pernah menindih bank stok, bootloader, U-Boot env atau kalibrasi reservearea. Menyediakan CLI alphawrt-bootbank, rpcd alphawrt.banks/set_bank, pengesahan ketat gn630v_check_image() (HDR2, EN7523,GN630, saiz, FIT FDT, SquashFS magic), dan pembalut flash selamat tanpa --force.",
-          paths: ["patches/0001", "patches/0002", "patches/0021", "package/luci-app-alphawrt/root/usr/libexec/rpcd/alphawrt", "package/alphawrt-ui/root/usr/libexec/alphawrt-ui/flash"]
+          desc: "Susun atur per-bank: 6 MiB HDR2+FIT + 16 MiB SquashFS + 10 MiB UBI rootfs_data. Tidak pernah menindih bank stok, bootloader, U-Boot env atau kalibrasi reservearea. Menyediakan CLI ideaswrt-bootbank, rpcd ideaswrt.banks/set_bank, pengesahan ketat gn630v_check_image() (HDR2, EN7523,GN630, saiz, FIT FDT, SquashFS magic), dan pembalut flash selamat tanpa --force.",
+          paths: ["patches/0001", "patches/0002", "patches/0021", "package/luci-app-ideaswrt/root/usr/libexec/rpcd/ideaswrt", "package/ideaswrt-ui/root/usr/libexec/ideaswrt-ui/flash"]
         },
         {
           cat: "1",
-          name: "LED, Butang GPIO & Penjenamaan IDEAS Kuching",
+          name: "LED, Butang GPIO, Lalai 192.168.50.1 & Penjenamaan IDEAS Kuching",
           status: "Aktif",
-          desc: "Sokongan kmod-leds-gpio dan kmod-gpio-button-hotplug; kawalan LED LAN/USB/Phone (patches/0005, 0016), LED Wi-Fi & Kuasa (patches/0007), serta LED PON/LOS/Internet secara langsung oleh alphawrt-linemon. Nama hos lalai IDEASWRT bersama sepanduk SSH IDEAS Kuching.",
-          paths: ["config/gn630v.config", "patches/0005", "patches/0007", "patches/0016", "package/luci-app-alphawrt/root/etc/uci-defaults/90_alphawrt_brand", "usr/sbin/alphawrt-linemon"]
+          updated: true,
+          desc: "Dinaik taraf dalam Fasa 3.1: Sokongan kmod-leds-gpio & kmod-gpio-button-hotplug; kawalan LED LAN/USB/Phone (patches/0005, 0016), Wi-Fi/Kuasa (patches/0007), serta PON/LOS/Internet oleh ideaswrt-linemon — kini mematikan LED merah LOS & PON secara automatik dalam mod AP, Ethernet WAN & but bukan GPON (tidak berkelip). 97_ideaswrt_defaults menetapkan IP lalai 192.168.50.1 (elak pertindihan 192.168.0.1/192.168.1.1) & zon masa Asia/Kuala_Lumpur (<+08>-8) pada but baharu, bersama nama hos IDEASWRT.",
+          paths: ["config/gn630v.config", "patches/0005", "patches/0007", "patches/0016", "package/luci-app-ideaswrt/root/etc/uci-defaults/90_ideaswrt_brand", "package/luci-app-ideaswrt/root/etc/uci-defaults/97_ideaswrt_defaults", "usr/sbin/ideaswrt-linemon"]
         },
         {
           cat: "1",
           name: "Pengukuhan RAM, Sysctl, Infinite Respawn & Pengurangan Kehausan Flash",
           status: "Aktif",
           updated: true,
-          desc: "Dinaik taraf dalam Fasa 3: vm.min_free_kbytes=30000, nf_conntrack_max=65536, tamat masa pantas TCP/UDP (30s/120s), tcp_mtu_probing=1, panic_on_oops=1 + panic=5, syslog RAM 512 KiB, log dnsproxy /dev/null, cronloglevel=9. Infinite respawn (3600 5 0) kini aktif pada dnsmasq, dnsproxy (build.sh), alphawrt-linemon & alphawrt-chanheal; sync flash linemon dikurangkan ke setiap 12 jam selepas NTP segerak (sejam jika belum segerak) dengan sifar sync pada gelung biasa.",
-          paths: ["patches/0003", "patches/0014", "patches/0022", "build.sh", "30-alphawrt.conf", "etc/init.d/alphawrt-linemon", "etc/init.d/alphawrt-chanheal", "usr/sbin/alphawrt-linemon"]
+          desc: "Dinaik taraf dalam Fasa 3: vm.min_free_kbytes=30000, nf_conntrack_max=65536, tamat masa pantas TCP/UDP (30s/120s), tcp_mtu_probing=1, panic_on_oops=1 + panic=5, syslog RAM 512 KiB, log dnsproxy /dev/null, cronloglevel=9. Infinite respawn (3600 5 0) kini aktif pada dnsmasq, dnsproxy (build.sh), ideaswrt-linemon & ideaswrt-chanheal; sync flash linemon dikurangkan ke setiap 12 jam selepas NTP segerak (sejam jika belum segerak) dengan sifar sync pada gelung biasa.",
+          paths: ["patches/0003", "patches/0014", "patches/0022", "build.sh", "30-ideaswrt.conf", "etc/init.d/ideaswrt-linemon", "etc/init.d/ideaswrt-chanheal", "usr/sbin/ideaswrt-linemon"]
         },
 
         /* Cat 2 */
@@ -1913,23 +1917,23 @@
           cat: "2",
           name: "Timbunan GPON / xPON Terbuka & Pemulihan Kendiri",
           status: "Aktif",
-          desc: "Timbunan PLOAM/OMCI terbuka net/xpon dengan pembaikan ranging, BIP tak menyekat, ME 171 Extended VLAN, CTC ME, penghapusan stall O3/O4/O5, dan watchdog PON MAC/PHY (120s->960s, kernel-patches/0021). alphawrt-linemon memulihkan PADO ZTE/Unifi (sehingga 3x/boot), memantau stall BQL pon0, penggera ANI-G BER, kuasa optik, sejarah GPON 24j (1,440 sampel), ekstrak romfile stok & emulasi ONT (huawei-hg8145x6, skyworth-gn630v-tm).",
-          paths: ["config/gn630v.config", "patches/0019", "kernel-patches/0005–0022", "package/luci-app-alphawrt/root/usr/sbin/alphawrt-linemon", "ucode/alphawrt.fibre", "usr/share/alphawrt/ont.json"]
+          desc: "Timbunan PLOAM/OMCI terbuka net/xpon dengan pembaikan ranging, BIP tak menyekat, ME 171 Extended VLAN, CTC ME, penghapusan stall O3/O4/O5, dan watchdog PON MAC/PHY (120s->960s, kernel-patches/0021). ideaswrt-linemon memulihkan PADO ZTE/Unifi (sehingga 3x/boot), memantau stall BQL pon0, penggera ANI-G BER, kuasa optik, sejarah GPON 24j (1,440 sampel), ekstrak romfile stok & emulasi ONT (huawei-hg8145x6, skyworth-gn630v-tm).",
+          paths: ["config/gn630v.config", "patches/0019", "kernel-patches/0005–0022", "package/luci-app-ideaswrt/root/usr/sbin/ideaswrt-linemon", "ucode/ideaswrt.fibre", "usr/share/ideaswrt/ont.json"]
         },
         {
           cat: "2",
           name: "Protokol WAN, VLAN, IPTV, IPv6, DDNS & Penutupan Bersih PPPoE",
           status: "Aktif",
           updated: true,
-          desc: "Menyokong DHCP, PPPoE (IPv6CP + wan6 DHCPv6-PD), Static IPv4, VLAN 802.1Q (1–4094), jambatan Unifi IPTV (br-iptv LAN 4 + VLAN 600), dan kini membundel ddns-scripts (skrip cangkerang ringan tanpa kebergantungan berat) untuk IP dinamik. Menutup PPPoE secara bersih (LCP Terminate + PADT <=5s) sebelum sysupgrade, menolak awalan IPv6 basi RFC 8978 (33-alphawrt-stale6), serta menyegerak filter_aaaa=1.",
-          paths: ["config/gn630v.config", "build.sh", "lib/interfaces.js", "pages/network.js", "lib/upgrade/alphawrt-pppoe.sh", "33-alphawrt-stale6", "30-alphawrt-bridge", "32-alphawrt-halfbridge"]
+          desc: "Menyokong DHCP, PPPoE (IPv6CP + wan6 DHCPv6-PD), Static IPv4, VLAN 802.1Q (1–4094), jambatan Unifi IPTV (br-iptv LAN 4 + VLAN 600), dan kini membundel ddns-scripts (skrip cangkerang ringan tanpa kebergantungan berat) untuk IP dinamik. Menutup PPPoE secara bersih (LCP Terminate + PADT <=5s) sebelum sysupgrade, menolak awalan IPv6 basi RFC 8978 (33-ideaswrt-stale6), serta menyegerak filter_aaaa=1.",
+          paths: ["config/gn630v.config", "build.sh", "lib/interfaces.js", "pages/network.js", "lib/upgrade/ideaswrt-pppoe.sh", "33-ideaswrt-stale6", "30-ideaswrt-bridge", "32-ideaswrt-halfbridge"]
         },
         {
           cat: "2",
           name: "Profil ISP Malaysia & Serantau (16 Profil)",
           status: "Aktif",
           desc: "Merangkumi 14 profil ISP Malaysia (Unifi TM, Maxis TM/11, CelcomDigi TM/Allo/SACOFA/CTSB, Astro, TIME Ethernet/VLAN 499, ViewQwest, Allo Ethernet/GPON 990/992, U Mobile) + 1 Filipina (Converge) + 1 Manual. Lihat jadual penuh di bawah.",
-          paths: ["package/luci-app-alphawrt/root/usr/share/alphawrt/isp.json", "docs/ISP-MALAYSIA.md"]
+          paths: ["package/luci-app-ideaswrt/root/usr/share/ideaswrt/isp.json", "docs/ISP-MALAYSIA.md"]
         },
 
         /* Cat 3 */
@@ -1938,8 +1942,8 @@
           name: "DNS Director Kendiri Pariti Merlin (Tanpa Pi-hole)",
           status: "Aktif",
           updated: true,
-          desc: "Baharu dalam Fasa 3 (52/52 asersi fungsian lulus): Enjin table inet alphawrt_dnsdir menyokong Mod Global (router, no_redir, 10 pratetap ditapis, custom1–3), peraturan per-MAC first-match-wins (juga boleh dipilih terus di modal Devices), pintasan Port 53 br-lan & br-guest + hairpin NAT, sekatan Anti-Pintas Port 853 TCP/UDP & anti-bocor IPv6 Port 53 di priority filter - 10 (mendahului PPE), serta blok NXDOMAIN Firefox canary, iCloud Private Relay & 19 hos DoH. Automatik dinyahaktif dalam mod AP/bridge.",
-          paths: ["package/luci-app-alphawrt/root/etc/config/dnsdirector", "usr/libexec/alphawrt/dnsdirector", "usr/share/alphawrt/dnsdirector.fw4", "etc/init.d/alphawrt-dnsdirector", "etc/uci-defaults/96_alphawrt_dnsdirector", "pages/dns.js", "lib/dns.js", "pages/devices.js"]
+          desc: "Baharu dalam Fasa 3 (52/52 asersi fungsian lulus): Enjin table inet ideaswrt_dnsdir menyokong Mod Global (router, no_redir, 10 pratetap ditapis, custom1–3), peraturan per-MAC first-match-wins (juga boleh dipilih terus di modal Devices), pintasan Port 53 br-lan & br-guest + hairpin NAT, sekatan Anti-Pintas Port 853 TCP/UDP & anti-bocor IPv6 Port 53 di priority filter - 10 (mendahului PPE), serta blok NXDOMAIN Firefox canary, iCloud Private Relay & 19 hos DoH. Automatik dinyahaktif dalam mod AP/bridge.",
+          paths: ["package/luci-app-ideaswrt/root/etc/config/dnsdirector", "usr/libexec/ideaswrt/dnsdirector", "usr/share/ideaswrt/dnsdirector.fw4", "etc/init.d/ideaswrt-dnsdirector", "etc/uci-defaults/96_ideaswrt_dnsdirector", "pages/dns.js", "lib/dns.js", "pages/devices.js"]
         },
         {
           cat: "3",
@@ -1947,14 +1951,14 @@
           status: "Aktif",
           updated: true,
           desc: "Dinaik taraf dalam Fasa 3: Semua pratetap dalam lib/dns.js & pages/dns.js (Google ECS, Cloudflare, Cloudflare Malware/Family, Quad9, AdGuard, AdGuard Family, Custom DoH/DoT, ISP Automatic) kini mengkonfigurasi dnsproxy.global & dnsproxy.servers secara terenkripsi (bukan UDP/53 biasa) dengan infinite respawn 3600 5 0 (build.sh). Turut mendedahkan togol rebind_protection dan senarai putih rebind_domain di Simple UI.",
-          paths: ["patches/0014", "patches/0017", "build.sh", "package/alphawrt-ui/root/www/alphawrt/lib/dns.js", "pages/dns.js"]
+          paths: ["patches/0014", "patches/0017", "build.sh", "package/ideaswrt-ui/root/www/ideaswrt/lib/dns.js", "pages/dns.js"]
         },
         {
           cat: "3",
           name: "Perlindungan Banjir Port-Forward SYNPROXY",
           status: "Aktif",
-          desc: "Skrip include fw4 automatik (synproxy.fw4) melindungi port forward TCP IPv4 WAN->LAN menggunakan nftables synproxy syncookies. Mod: auto (lalai, aktif >10 SYN/s burst 50 selama 600s), always, off. Mengira MSS secara automatik (1452 bagi PPPoE), mengurus nf_conntrack_tcp_loose=0, dan memaparkan statistik langsung melalui rpcd alphawrt-synproxy.",
-          paths: ["config/gn630v.config", "patches/0018", "package/alphawrt-synproxy/", "pages/network.js"]
+          desc: "Skrip include fw4 automatik (synproxy.fw4) melindungi port forward TCP IPv4 WAN->LAN menggunakan nftables synproxy syncookies. Mod: auto (lalai, aktif >10 SYN/s burst 50 selama 600s), always, off. Mengira MSS secara automatik (1452 bagi PPPoE), mengurus nf_conntrack_tcp_loose=0, dan memaparkan statistik langsung melalui rpcd ideaswrt-synproxy.",
+          paths: ["config/gn630v.config", "patches/0018", "package/ideaswrt-synproxy/", "pages/network.js"]
         },
         {
           cat: "3",
@@ -1962,28 +1966,28 @@
           status: "Aktif",
           updated: true,
           desc: "Dinaik taraf dalam Fasa 3: Dinamakan jujur sebagai 'WireGuard VPN Server' (EN/BM), persediaan 1-klik wg0 (10.8.0.1/24, UDP 51820), zon vpn, profil Full/Split + QR SVG + .conf, MTU automatik 1412, dan kini digandingkan dengan ddns-scripts. Kunci peribadi klien (client_key) tidak lagi disimpan dalam UCI — hanya dipaparkan sekali semasa penjanaan QR/.conf. (Nota: belum mempunyai klien VPN keluar/PBR.)",
-          paths: ["config/gn630v.config", "package/luci-app-alphawrt/root/etc/hotplug.d/iface/31-alphawrt-wg-mtu", "pages/vpn.js"]
+          paths: ["config/gn630v.config", "package/luci-app-ideaswrt/root/etc/hotplug.d/iface/31-ideaswrt-wg-mtu", "pages/vpn.js"]
         },
         {
           cat: "3",
           name: "Kemas Kini OTA Awam Bertandatangan Ed25519 (ideas.ota)",
           status: "Aktif",
           desc: "Kod terbina dalam imej lalai (dorman sehingga PUBLIC_KEY_PATH dan PUBLIC_FEED dibekalkan semasa build.sh). Mengesahkan tandatangan usign Ed25519, board=skyworth,gn630v, edition=public, susunan semver -public (sekat turun taraf), SHA-256, dan sysupgrade -T sebelum flash.",
-          paths: ["config/gn630v.config", "build.sh", "package/alphawrt-ui/root/usr/libexec/rpcd/ideas.ota", "lib/ota.js", "pages/system.js"]
+          paths: ["config/gn630v.config", "build.sh", "package/ideaswrt-ui/root/usr/libexec/rpcd/ideas.ota", "lib/ota.js", "pages/system.js"]
         },
         {
           cat: "3",
           name: "Sekatan Internet Per-Peranti (Penapis MAC)",
           status: "Aktif",
-          desc: "Sekat/jeda akses Internet satu klik bagi setiap peranti menerusi include fw4 table inet alphawrt_block pada keutamaan priority filter - 10 (mendahului PPE flowtable supaya aliran yang sudah di-offload turut dimatikan semasa muat semula).",
-          paths: ["package/alphawrt-ui/root/etc/uci-defaults/92_alphawrt_block", "usr/libexec/alphawrt-ui/block", "pages/devices.js"]
+          desc: "Sekat/jeda akses Internet satu klik bagi setiap peranti menerusi include fw4 table inet ideaswrt_block pada keutamaan priority filter - 10 (mendahului PPE flowtable supaya aliran yang sudah di-offload turut dimatikan semasa muat semula).",
+          paths: ["package/ideaswrt-ui/root/etc/uci-defaults/92_ideaswrt_block", "usr/libexec/ideaswrt-ui/block", "pages/devices.js"]
         },
         {
           cat: "3",
           name: "Pembersihan Kredensial, Privasi & Kebersihan Edisi Awam",
           status: "Aktif",
           desc: "Memadam username=/password= vendor daripada /proc/cmdline, dmesg, init env dan DT bootargs; menapis nombor siri ONU jiran dalam log GPON kernel serta menutupi siri/PLOAM/MAC dalam laporan OMCI MIB; mewajibkan kata laluan admin pada boot pertama; build.sh membatalkan binaan jika school-config dikesan; sifar cangkuk TR-069/HQ.",
-          paths: ["kernel-patches/0001", "kernel-patches/0022", "build.sh", "app.js", "lib/rpc.js", "ucode/alphawrt.fibre"]
+          paths: ["kernel-patches/0001", "kernel-patches/0022", "build.sh", "app.js", "lib/rpc.js", "ucode/ideaswrt.fibre"]
         },
 
         /* Cat 4 */
@@ -1992,36 +1996,36 @@
           name: "Pemacu MT7916 Wi-Fi 6, Regdomain & Lalai Selamat",
           status: "Aktif",
           desc: "DBDC 2.4 GHz (HE20/40) + 5 GHz (HE20/40/80/160), pemisahan MAC per-jalur, ekstrak kod negara ISO-2 daripada romfile stok, pembaikan wdev_set_up null-rtnl. Menyokong WPA2, WPA2+WPA3 (sae-mixed), WPA3; 802.11k + 802.11v aktif secara lalai; saluran auto 2.4 GHz dihadkan kepada 1/6/11; kesedaran DFS & modal QR.",
-          paths: ["patches/0001", "patches/0020", "patches/0023", "13-alphawrt-wifi", "14-alphawrt-2g-channels", "96_alphawrt_2g_channels", "rpcd/alphawrt.wifi", "pages/wifi.js"]
+          paths: ["patches/0001", "patches/0020", "patches/0023", "13-ideaswrt-wifi", "14-ideaswrt-2g-channels", "96_ideaswrt_2g_channels", "rpcd/ideaswrt.wifi", "pages/wifi.js"]
         },
         {
           cat: "4",
           name: "Smart Connect & Sehingga 4 SSID Tambahan",
           status: "Aktif",
           desc: "Togol SSID/kata laluan seragam merentas 2.4 GHz + 5 GHz dengan cadangan akhiran -2.4G/-5G apabila dipisahkan. Menyokong sehingga 4 SSID LAN tambahan (extra1..4_{2g,5g}) dengan kata laluan, keselamatan, pilihan jalur dan kod QR berasingan.",
-          paths: ["lib/smart-connect.js", "pages/wifi.js", "pages/guide.js", "pages/setup.js", "rpcd/alphawrt.wifi"]
+          paths: ["lib/smart-connect.js", "pages/wifi.js", "pages/guide.js", "pages/setup.js", "rpcd/ideaswrt.wifi"]
         },
         {
           cat: "4",
           name: "Guest Wi-Fi Terasing (br-guest)",
           status: "Aktif",
           desc: "Jambatan khusus br-guest (192.168.3.1/24), kolam DHCP (pajakan 2 jam), zon tembok api guest (WAN sahaja, input/forward=REJECT, hanya membenarkan DHCP UDP 67 & DNS 53), pengasingan klien isolate=1 pada 2.4/5 GHz, WPA2/WPA3 dan kod QR. Kini turut diliputi pintasan Port 53/853 DNS Director.",
-          paths: ["rpcd/alphawrt.wifi:guest_setup", "93_alphawrt_guest_dhcp", "pages/wifi.js", "usr/libexec/alphawrt/dnsdirector"]
+          paths: ["rpcd/ideaswrt.wifi:guest_setup", "93_ideaswrt_guest_dhcp", "pages/wifi.js", "usr/libexec/ideaswrt/dnsdirector"]
         },
         {
           cat: "4",
           name: "Band Steering (usteer) Mod Tempatan",
           status: "Aktif",
           desc: "Dikonfigurasi dengan local_mode=1 (satu penghala, tanpa trafik bualan AP-ke-AP di LAN); togol UI melaraskan band_steering_interval (30000 ms / 0).",
-          paths: ["config/gn630v.config", "91_alphawrt_usteer", "rpcd/alphawrt.wifi", "pages/wifi.js"]
+          paths: ["config/gn630v.config", "91_ideaswrt_usteer", "rpcd/ideaswrt.wifi", "pages/wifi.js"]
         },
         {
           cat: "4",
-          name: "Pemantau Saluran Pemulihan Kendiri (alphawrt-chanheal)",
+          name: "Pemantau Saluran Pemulihan Kendiri (ideaswrt-chanheal)",
           status: "Aktif",
           updated: true,
           desc: "Berjalan pada radio channel=auto setiap 5 minit dengan infinite respawn 3600 5 0: jika gangguan jiran >=50% selama 15 minit (3 amaran), trafik <2 MB (melahu), dan pegangan >=1 jam, mengimbas calon bukan DFS (2g: 1/6/11; 5g: 36/44/149/157) lalu melaksanakan pertukaran CSA lancar (bcn_count=10).",
-          paths: ["init.d/alphawrt-chanheal", "usr/sbin/alphawrt-chanheal", "rpcd/alphawrt.wifi", "pages/wifi.js"]
+          paths: ["init.d/ideaswrt-chanheal", "usr/sbin/ideaswrt-chanheal", "rpcd/ideaswrt.wifi", "pages/wifi.js"]
         },
         {
           cat: "4",
@@ -2036,14 +2040,15 @@
           status: "Aktif",
           updated: true,
           desc: "Dibaiki dalam Fasa 3: Pembantu shift-days dalam wifi-sched & ideas.tools kini menganjak hari baris cron 'on' sebanyak (d + 1) % 7 apabila off_time > on_time (cth. hari bekerja 1,2,3,4,5 tidur 23:00–06:00 kini menyala Sabtu 06:00). Lulus 9 kes ujian unit berparameter dalam tests/test_syntax.py.",
-          paths: ["usr/libexec/alphawrt-ui/wifi-sched", "rpcd/ideas.tools", "pages/wifi.js", "tests/test_syntax.py"]
+          paths: ["usr/libexec/ideaswrt-ui/wifi-sched", "rpcd/ideas.tools", "pages/wifi.js", "tests/test_syntax.py"]
         },
         {
           cat: "4",
-          name: "Mod Operasi (Router/Combo/Bridge/Half-Bridge/AP) & LAN",
+          name: "Mod Operasi (Router/Combo/Bridge/Half-Bridge/AP) & LAN 192.168.50.1",
           status: "Aktif",
-          desc: "Menyokong 5 mod operasi termasuk Bridge (br-wan + 192.168.100.1 + pilihan NAT Wi-Fi GRO-off/MSS 1452), Half-bridge (PPPoE passthrough + proxy ARP + DHCPv6-PD) dan Access Point. Editor subnet /24 automatik memindahkan pajakan statik & port forward, nama DNS tempatan (*.lan), serta togol IPv6 LAN RA/DHCPv6.",
-          paths: ["pages/setup.js", "pages/network.js", "pages/devices.js", "lib/interfaces.js", "30-alphawrt-bridge", "32-alphawrt-halfbridge"]
+          updated: true,
+          desc: "Dinaik taraf dalam Fasa 3.1: Menyokong 5 mod operasi dengan IP LAN lalai 192.168.50.1 (elak pertindihan HQ 192.168.0.1 & HUB 192.168.1.1). Quick Setup (pages/guide.js) & Manual Setup (pages/setup.js) kini menawarkan pilihan Mod Router vs Mod Access Point (4 port LAN dijambatankan, pilihan Auto DHCP + IP pengurusan sandaran 192.168.50.254 atau IP Statik HQ/HUB, DNS Director/SQM/DHCP dimatikan automatik). Turut menyertakan Bridge (192.168.100.1), Half-bridge, papan pemuka AP ringkas (home.js), editor subnet /24, *.lan & IPv6 RA.",
+          paths: ["pages/guide.js", "pages/setup.js", "pages/home.js", "pages/network.js", "pages/devices.js", "lib/interfaces.js", "etc/uci-defaults/97_ideaswrt_defaults", "30-ideaswrt-bridge", "32-ideaswrt-halfbridge"]
         },
 
         /* Cat 5 */
@@ -2051,8 +2056,8 @@
           cat: "5",
           name: "EN7523 PPE Hardware Offload, Bridger & Wi-Fi WED/OpenNPU",
           status: "Aktif",
-          desc: "alphawrt-offload (START=18) menetapkan en7523_offload=31 (IPv4/IPv6 TCP+UDP terhala + aliran jambatan L2B) sebelum bridger (START=19, cuba semula setiap 10s). Jadual khusus table inet alphawrt_hw (ft_hw pada lan1..4, pon0, phy0-ap0, phy1-ap0) memacu ~950 muat turun / 800 muat naik Mbps melalui PPE + WED + OpenNPU.",
-          paths: ["config/gn630v.config", "patches/0004–0013", "patches/0022", "kernel-patches/0004", "kernel-patches/0007", "kernel-patches/0015", "etc/init.d/alphawrt-offload"]
+          desc: "ideaswrt-offload (START=18) menetapkan en7523_offload=31 (IPv4/IPv6 TCP+UDP terhala + aliran jambatan L2B) sebelum bridger (START=19, cuba semula setiap 10s). Jadual khusus table inet ideaswrt_hw (ft_hw pada lan1..4, pon0, phy0-ap0, phy1-ap0) memacu ~950 muat turun / 800 muat naik Mbps melalui PPE + WED + OpenNPU.",
+          paths: ["config/gn630v.config", "patches/0004–0013", "patches/0022", "kernel-patches/0004", "kernel-patches/0007", "kernel-patches/0015", "etc/init.d/ideaswrt-offload"]
         },
         {
           cat: "5",
@@ -2067,7 +2072,7 @@
           status: "Aktif",
           updated: true,
           desc: "Dibaiki dalam Fasa 3: Kad SQM Simple UI dengan pratetap ISP Malaysia ~90% (Unifi 100/300/500M, TIME 200M, Maxis 300M, overhead 44B/18B/0B) kini mengemaskini firewall.@defaults[0].flow_offloading (0 bila SQM aktif, 1 bila mati; flow_offloading_hw=0) secara atomik dalam save(ops), memuat semula fw4 serta-merta tanpa reboot supaya CAKE membentuk 100% trafik.",
-          paths: ["config/gn630v.config", "patches/0022", "package/alphawrt-ui/root/www/alphawrt/lib/sqm.js", "pages/network.js"]
+          paths: ["config/gn630v.config", "patches/0022", "package/ideaswrt-ui/root/www/ideaswrt/lib/sqm.js", "pages/network.js"]
         },
 
         /* Cat 6 */
@@ -2076,23 +2081,23 @@
           name: "Seni Bina Simple UI (Mod Asas & Lanjutan · 130,193 B Gzipped)",
           status: "Aktif",
           updated: true,
-          desc: "SPA ES-module + Tailwind/DaisyUI lulus bajet <=131,072 B (130,193 B di check-public.py; baki 879 B), dwibahasa EN/BM, auto-rollback UCI 30s. Fasa 3 menggantikan pages/pihole.js dengan pages/dns.js (#/dns), membuang polling mati alphawrt-pihole dari home.js, menambah pemilih DNS per-peranti pada devices.js, dan mengekalkan lencongan penanda buku #/pihole -> #/dns.",
-          paths: ["package/alphawrt-ui/", "app.js", "pages/dns.js", "pages/home.js", "pages/devices.js", "lib/i18n.js", "alphawrt-ui.json"]
+          desc: "SPA ES-module + Tailwind/DaisyUI lulus bajet <=131,072 B (130,193 B di check-public.py; baki 879 B), dwibahasa EN/BM, auto-rollback UCI 30s. Fasa 3 & 3.1 menggantikan pages/pihole.js dengan pages/dns.js (#/dns), menambah pemilih Mod Router/AP (DHCP & IP Statik) dalam Quick Setup (guide.js) serta papan pemuka AP fokus (home.js), pemilih DNS per-peranti (devices.js), dan mengekalkan lencongan #/pihole -> #/dns.",
+          paths: ["package/ideaswrt-ui/", "app.js", "pages/guide.js", "pages/dns.js", "pages/home.js", "pages/devices.js", "lib/i18n.js", "ideaswrt-ui.json"]
         },
         {
           cat: "6",
           name: "Monitor & Alatan Lanjutan (Netstat, Routes, 24j Trafik & WoL)",
           status: "Aktif",
           updated: true,
-          desc: "Dinaik taraf dalam Fasa 3: Selain graf langsung 2s, Ping, Traceroute, NSLookup & Log Sistem, rpcd/ideas.tools & pages/tools.js kini menyediakan Active Connections / Netstat (Top-K nf_conntrack), Jadual Penghalaan IPv4/IPv6 & ARP (routes), graf sejarah trafik WAN 24 jam berasaskan RAM (/tmp/alphawrt/traf.hist, 1,440 sampel ~70 KiB), serta Wake-on-LAN berfungsi penuh dengan pakej etherwake.",
-          paths: ["package/alphawrt-ui/root/usr/libexec/rpcd/ideas.tools", "pages/tools.js", "usr/sbin/alphawrt-linemon", "config/gn630v.config", "alphawrt-ui.json"]
+          desc: "Dinaik taraf dalam Fasa 3: Selain graf langsung 2s, Ping, Traceroute, NSLookup & Log Sistem, rpcd/ideas.tools & pages/tools.js kini menyediakan Active Connections / Netstat (Top-K nf_conntrack), Jadual Penghalaan IPv4/IPv6 & ARP (routes), graf sejarah trafik WAN 24 jam berasaskan RAM (/tmp/ideaswrt/traf.hist, 1,440 sampel ~70 KiB), serta Wake-on-LAN berfungsi penuh dengan pakej etherwake.",
+          paths: ["package/ideaswrt-ui/root/usr/libexec/rpcd/ideas.tools", "pages/tools.js", "usr/sbin/ideaswrt-linemon", "config/gn630v.config", "ideaswrt-ui.json"]
         },
         {
           cat: "6",
-          name: "LuCI Tersuai (luci-theme-alphawrt) & Alat Diagnostik CLI",
+          name: "LuCI Tersuai (luci-theme-ideaswrt) & Alat Diagnostik CLI",
           status: "Aktif",
           desc: "Tema LuCI tersuai (Auto/Cerah/Gelap, kongsi sesi Simple UI), paparan status LuCI (admin/status/fibre, fibre-topology, fibre-provisioning OMCI MIB, cpu, widget Overview 15_pon.js & 21_cpu.js), lencongan laluan legasi /basic/* ke Simple UI, serta alat CLI ethtool-full dan htop.",
-          paths: ["config/gn630v.config", "package/luci-app-alphawrt/", "luci-theme-alphawrt", "luci-app-xpon", "luci-app-usteer", "luci-app-sqm"]
+          paths: ["config/gn630v.config", "package/luci-app-ideaswrt/", "luci-theme-ideaswrt", "luci-app-xpon", "luci-app-usteer", "luci-app-sqm"]
         },
 
         /* Cat 7 */
@@ -2107,8 +2112,8 @@
           cat: "7",
           name: "CONFIG_KERNEL_DYNAMIC_DEBUG=y & Tiada Watchdog WAN L3",
           status: "Isu Ditemui",
-          desc: "config/gn630v.config:32 masih mengaktifkan CONFIG_KERNEL_DYNAMIC_DEBUG=y (belum diaudit sama ada diperlukan oleh kernel-patches/0018), dan alphawrt-linemon hanya memulihkan kegagalan PADO GPON tanpa watchdog ping gerbang L3 pilihan bagi Ethernet WAN / PPPoE pegun.",
-          paths: ["config/gn630v.config:32", "kernel-patches/0018", "usr/sbin/alphawrt-linemon"]
+          desc: "config/gn630v.config:32 masih mengaktifkan CONFIG_KERNEL_DYNAMIC_DEBUG=y (belum diaudit sama ada diperlukan oleh kernel-patches/0018), dan ideaswrt-linemon hanya memulihkan kegagalan PADO GPON tanpa watchdog ping gerbang L3 pilihan bagi Ethernet WAN / PPPoE pegun.",
+          paths: ["config/gn630v.config:32", "kernel-patches/0018", "usr/sbin/ideaswrt-linemon"]
         },
         {
           cat: "7",
@@ -2119,45 +2124,45 @@
         },
         {
           cat: "7",
-          name: "Pi-hole (package/alphawrt-pihole/, pihole-ftl 6.8, pihole-web 6.6)",
+          name: "Pi-hole (package/ideaswrt-pihole/, pihole-ftl 6.8, pihole-web 6.6)",
           status: "Pilihan / Tidak Dipasang",
-          desc: "Sengaja TIDAK dipasang dalam config/gn630v.config (hala tuju DNS Director Sahaja). Semua halaman mati UI (pages/pihole.js), ACL alphawrt-pihole, polling home.js serta rujukan laman web/skrip video telah dibersihkan dalam Fasa 3; sumber pakej kekal dorman di repositori untuk pengguna binaan tersuai.",
-          paths: ["package/alphawrt-pihole/", "package/pihole-ftl/", "package/pihole-web/"]
+          desc: "Sengaja TIDAK dipasang dalam config/gn630v.config (hala tuju DNS Director Sahaja). Semua halaman mati UI (pages/pihole.js), ACL ideaswrt-pihole, polling home.js serta rujukan laman web/skrip video telah dibersihkan dalam Fasa 3; sumber pakej kekal dorman di repositori untuk pengguna binaan tersuai.",
+          paths: ["package/ideaswrt-pihole/", "package/pihole-ftl/", "package/pihole-web/"]
         },
         {
           cat: "7",
-          name: "Speedtest (package/alphawrt-speedtest/)",
+          name: "Speedtest (package/ideaswrt-speedtest/)",
           status: "Pilihan / Tidak Dipasang",
-          desc: "Klien TCP Ookla C (src/speedtest.c) + rpcd alphawrt-speedtest.uc wujud dalam kod sumber tetapi tidak dipilih dalam config/gn630v.config. Teks promosi lama di video-studio/compositions/features.html:64 telah dikemas kini dalam Fasa 3.",
-          paths: ["package/alphawrt-speedtest/", "video-studio/compositions/features.html:64"]
+          desc: "Klien TCP Ookla C (src/speedtest.c) + rpcd ideaswrt-speedtest.uc wujud dalam kod sumber tetapi tidak dipilih dalam config/gn630v.config. Teks promosi lama di video-studio/compositions/features.html:64 telah dikemas kini dalam Fasa 3.",
+          paths: ["package/ideaswrt-speedtest/", "video-studio/compositions/features.html:64"]
         },
         {
           cat: "7",
-          name: "Suara / Port FXS TEL (alphawrt-voice, baresip)",
+          name: "Suara / Port FXS TEL (ideaswrt-voice, baresip)",
           status: "Pilihan / Tidak Dipasang",
           desc: "Tidak dipilih dalam config/gn630v.config dan tiada halaman Phone dalam Simple UI. build.sh masih menampal libre/baresip untuk mbedtls serta menyokong FXS ProSLIC proprietari secara bersyarat (voip/airoha_voip tidak berada dalam repositori awam).",
-          paths: ["package/alphawrt-voice/", "feed-patches/baresip-990-plain-contact-user.patch", "build.sh"]
+          paths: ["package/ideaswrt-voice/", "feed-patches/baresip-990-plain-contact-user.patch", "build.sh"]
         },
         {
           cat: "7",
           name: "Integrasi UI Tailscale",
           status: "Pilihan / Tidak Dipasang",
           desc: "Flash GN630V terlalu terhad untuk membundel Tailscale secara lalai. pages/vpn.js menyemak tailscale.get_status dan kekal tersembunyi melainkan dipasang secara manual.",
-          paths: ["pages/vpn.js:80,377", "alphawrt-ui.json"]
+          paths: ["pages/vpn.js:80,377", "ideaswrt-ui.json"]
         },
         {
           cat: "7",
           name: "Perkhidmatan Pilihan Home Lab (iperf3, miniupnpd, prometheus)",
           status: "Pilihan / Tidak Dipasang",
-          desc: "Backend rpcd alphawrt-homelab disertakan bersama luci-app-alphawrt dan kini etherwake telah diaktifkan untuk WoL, manakala daemon pilihan iperf3, miniupnpd dan prometheus-node-exporter-lua kekal tidak dipasang dalam binaan lalai.",
-          paths: ["package/luci-app-alphawrt/root/usr/libexec/rpcd/alphawrt-homelab", "etc/init.d/alphawrt-iperf3", "91_alphawrt_homelab", "usr/lib/lua/prometheus-collectors/alphawrt.lua"]
+          desc: "Backend rpcd ideaswrt-homelab disertakan bersama luci-app-ideaswrt dan kini etherwake telah diaktifkan untuk WoL, manakala daemon pilihan iperf3, miniupnpd dan prometheus-node-exporter-lua kekal tidak dipasang dalam binaan lalai.",
+          paths: ["package/luci-app-ideaswrt/root/usr/libexec/rpcd/ideaswrt-homelab", "etc/init.d/ideaswrt-iperf3", "91_ideaswrt_homelab", "usr/lib/lua/prometheus-collectors/ideaswrt.lua"]
         },
         {
           cat: "7",
           name: "Cangkuk Kernel Zapret / NFQUEUE & Artifak Kernel Dorman",
           status: "Pilihan / Tidak Dipasang",
-          desc: "Modul kernel CONFIG_PACKAGE_kmod-nft-queue=y disertakan tanpa alat userspace Zapret; tampalan kernel AN7581/SK-G7220 (kernel-patches/0013, 0020, 0023) dan cangkuk rpcd alphawrt-wan-mode kekal dorman pada GN630V.",
-          paths: ["config/gn630v.config:25–26", "kernel-patches/0013", "kernel-patches/0020", "kernel-patches/0023", "rpcd/alphawrt"]
+          desc: "Modul kernel CONFIG_PACKAGE_kmod-nft-queue=y disertakan tanpa alat userspace Zapret; tampalan kernel AN7581/SK-G7220 (kernel-patches/0013, 0020, 0023) dan cangkuk rpcd ideaswrt-wan-mode kekal dorman pada GN630V.",
+          paths: ["config/gn630v.config:25–26", "kernel-patches/0013", "kernel-patches/0020", "kernel-patches/0023", "rpcd/ideaswrt"]
         }
       ];
 
@@ -2194,7 +2199,7 @@
         {
           domain: "2. DNS Director & Privasi",
           merlin: "DNS Director penuh (Global + Per-MAC + Custom 1–3 + Router/No Redirection + Port 53 DNAT), UI DoT Stubby, togol DNSSEC, togol Rebind Protection.",
-          ideas: "Naik taraf Fasa 3: table inet alphawrt_dnsdir kendiri tanpa Pi-hole (Global + Per-MAC + 10 pratetap + Custom 1–3 + hairpin NAT), sekatan Port 853 DoT/DoQ + anti-bocor IPv6 Port 53 di filter - 10 + NXDOMAIN DoH/Canary/Private Relay, UI #/dns + modal Devices, upstream dnsproxy terenkripsi (DoH/HTTP3/DoQ/DoT), Rebind Protection + whitelist. Pilihan berbaki: DNSSEC tempatan (dnsmasq-full).",
+          ideas: "Naik taraf Fasa 3: table inet ideaswrt_dnsdir kendiri tanpa Pi-hole (Global + Per-MAC + 10 pratetap + Custom 1–3 + hairpin NAT), sekatan Port 853 DoT/DoQ + anti-bocor IPv6 Port 53 di filter - 10 + NXDOMAIN DoH/Canary/Private Relay, UI #/dns + modal Devices, upstream dnsproxy terenkripsi (DoH/HTTP3/DoQ/DoT), Rebind Protection + whitelist. Pilihan berbaki: DNSSEC tempatan (dnsmasq-full).",
           tier: "ok",
           badge: "Setara / Lebih Baik",
           note: "Pariti Merlin dicapai + lebih unggul pada DoH/HTTP3/DoQ & anti-pintas 853"
@@ -2210,7 +2215,7 @@
         {
           domain: "4. QoS / SQM + PPE Offload",
           merlin: "Adaptive QoS, Traditional QoS, Bandwidth Limiter, dan CakeQoS-Merlin. Mengaktifkan Cake terus mematikan Broadcom Flow Cache / Runner secara deterministik.",
-          ideas: "Naik taraf Fasa 3: sqm-scripts + CAKE + pratetap ISP Malaysia (Unifi/TIME/Maxis, 44B/18B) dengan suis atomik lib/sqm.js menogol firewall.@defaults[0].flow_offloading dalam save(ops) supaya fw4 memuat semula serta-merta tanpa reboot (memadam PPE alphawrt_hw + flowtable perisian). Menunggu pengesahan HIL Waveform A+.",
+          ideas: "Naik taraf Fasa 3: sqm-scripts + CAKE + pratetap ISP Malaysia (Unifi/TIME/Maxis, 44B/18B) dengan suis atomik lib/sqm.js menogol firewall.@defaults[0].flow_offloading dalam save(ops) supaya fw4 memuat semula serta-merta tanpa reboot (memadam PPE ideaswrt_hw + flowtable perisian). Menunggu pengesahan HIL Waveform A+.",
           tier: "ok",
           badge: "Setara / Lebih Baik",
           note: "Pepijat konflik hidup ditutup; menunggu pengesahan throughput HIL"
@@ -2218,7 +2223,7 @@
         {
           domain: "5. Traffic Monitor & Telemetri",
           merlin: "Graf masa nyata + sejarah 24 jam / harian / bulanan (rstats di JFFS/USB), trafik per-IP (cstats / IPTraffic), suhu CPU/RAM, jadual Active Connections.",
-          ideas: "Naik taraf Fasa 3: Graf sparkline 2s (60s) + sejarah trafik WAN 24 jam berasaskan RAM (/tmp/alphawrt/traf.hist, 1,440 sampel ~70 KiB, sifar kehausan flash) + Active Connections (Netstat), CPU per-teras, RAM, Flash %, Conntrack & penderia haba. Masih tiada: sejarah harian/bulanan kekal & trafik per-IP.",
+          ideas: "Naik taraf Fasa 3: Graf sparkline 2s (60s) + sejarah trafik WAN 24 jam berasaskan RAM (/tmp/ideaswrt/traf.hist, 1,440 sampel ~70 KiB, sifar kehausan flash) + Active Connections (Netstat), CPU per-teras, RAM, Flash %, Conntrack & penderia haba. Masih tiada: sejarah harian/bulanan kekal & trafik per-IP.",
           tier: "partial",
           badge: "Separa",
           note: "Kini ada sejarah 24j RAM & Netstat; tiada sejarah bulanan atau per-IP"
@@ -2226,7 +2231,7 @@
         {
           domain: "6. Wi-Fi, Guest & Penjadual",
           merlin: "Dwi/Tri-jalur + Smart Connect, Guest Network Pro (pelbagai VLAN, had lebar jalur, DNS khas, pemasa), jadual Wi-Fi 24j per-hari, kuasa TX, penapis MAC, AiMesh.",
-          ideas: "MT7916 Wi-Fi 6 (160 MHz, WPA2/WPA3), Smart Connect + usteer 802.11k/v, alphawrt-chanheal CSA pemulihan kendiri (respawn 3600 5 0 — lebih baik daripada Auto Merlin!), Guest terasing (kini diliputi DNS Director), 4 SSID tambahan, Site Survey, dan wifi-sched dengan pembaikan overnight shift-days (9 ujian lulus). Kurang grid per-hari & had kadar Guest.",
+          ideas: "MT7916 Wi-Fi 6 (160 MHz, WPA2/WPA3), Smart Connect + usteer 802.11k/v, ideaswrt-chanheal CSA pemulihan kendiri (respawn 3600 5 0 — lebih baik daripada Auto Merlin!), Guest terasing (kini diliputi DNS Director), 4 SSID tambahan, Site Survey, dan wifi-sched dengan pembaikan overnight shift-days (9 ujian lulus). Kurang grid per-hari & had kadar Guest.",
           tier: "ok",
           badge: "Setara / Lebih Baik",
           note: "Pariti kukuh & mengatasi pada CSA chanheal; pepijat overnight ditutup"
@@ -2234,7 +2239,7 @@
         {
           domain: "7. Network Tools & Diagnostik",
           merlin: "Ping, Traceroute, NSLookup, Netstat / Netstat-NAT / Routing / ARP, Wake-on-LAN, Speedtest terbina, Log Tanpa Wayar, Log Sistem.",
-          ideas: "Naik taraf Fasa 3: Ping, Traceroute (v4/v6), NSLookup, Active Connections / Netstat (Top-K conntrack), Jadual Penghalaan IPv4/IPv6 & ARP (ideas.tools), Wake-on-LAN berfungsi penuh (etherwake dibundel), Log Sistem boleh cari, serta Diagnostik GPON 24j (pages/fibre.js). Hanya alphawrt-speedtest tidak dibundel.",
+          ideas: "Naik taraf Fasa 3: Ping, Traceroute (v4/v6), NSLookup, Active Connections / Netstat (Top-K conntrack), Jadual Penghalaan IPv4/IPv6 & ARP (ideas.tools), Wake-on-LAN berfungsi penuh (etherwake dibundel), Log Sistem boleh cari, serta Diagnostik GPON 24j (pages/fibre.js). Hanya ideaswrt-speedtest tidak dibundel.",
           tier: "ok",
           badge: "Setara / Lebih Baik",
           note: "Pariti penuh + mengatasi pada GPON; hanya Speedtest kekal pilihan"
@@ -2266,10 +2271,10 @@
           id: "P0.1",
           title: "Bina DNS Director Kendiri Pariti Merlin (Tanpa Pi-hole)",
           points: [
-            "<strong>Terlaksana:</strong> <code>/etc/config/dnsdirector</code>, <code>/usr/libexec/alphawrt/dnsdirector</code> (<code>table inet alphawrt_dnsdir</code> pada <code>dstnat</code> &amp; <code>forward/input filter - 10</code>), <code>dnsdirector.fw4</code>, <code>alphawrt-dnsdirector</code>, dan <code>96_alphawrt_dnsdirector</code> — lulus <strong>52/52</strong> asersi fungsian &amp; <code>sh -n</code>.",
+            "<strong>Terlaksana:</strong> <code>/etc/config/dnsdirector</code>, <code>/usr/libexec/ideaswrt/dnsdirector</code> (<code>table inet ideaswrt_dnsdir</code> pada <code>dstnat</code> &amp; <code>forward/input filter - 10</code>), <code>dnsdirector.fw4</code>, <code>ideaswrt-dnsdirector</code>, dan <code>96_ideaswrt_dnsdirector</code> — lulus <strong>52/52</strong> asersi fungsian &amp; <code>sh -n</code>.",
             "<strong>UI &amp; Upstream Terenkripsi:</strong> <code>pages/dns.js</code> (<code>#/dns</code>), <code>lib/dns.js</code> (sambung terus ke <code>dnsproxy.global</code>/<code>servers</code> + Rebind Protection), pemilih pantas di <code>pages/devices.js</code>, dan pembuangan <code>pages/pihole.js</code>."
           ],
-          files: ["etc/config/dnsdirector", "usr/libexec/alphawrt/dnsdirector", "pages/dns.js", "lib/dns.js", "pages/devices.js"]
+          files: ["etc/config/dnsdirector", "usr/libexec/ideaswrt/dnsdirector", "pages/dns.js", "lib/dns.js", "pages/devices.js"]
         },
         {
           phase: "P0",
@@ -2279,9 +2284,9 @@
           title: "Baiki Konflik Hidup SQM + PPE / Software Offload",
           points: [
             "<strong>Terlaksana:</strong> <code>lib/sqm.js</code> kini menogol <code>firewall.@defaults[0].flow_offloading</code> (<code>0</code> bila SQM aktif, <code>1</code> bila mati; <code>flow_offloading_hw=0</code>) secara atomik dalam <code>save(ops)</code>.",
-            "Memaksa <code>fw4</code> dimuat semula serta-merta tanpa reboot untuk memadam <code>table inet alphawrt_hw</code> dan flowtable perisian <code>ft</code>."
+            "Memaksa <code>fw4</code> dimuat semula serta-merta tanpa reboot untuk memadam <code>table inet ideaswrt_hw</code> dan flowtable perisian <code>ft</code>."
           ],
-          files: ["package/alphawrt-ui/root/www/alphawrt/lib/sqm.js", "patches/0022"]
+          files: ["package/ideaswrt-ui/root/www/ideaswrt/lib/sqm.js", "patches/0022"]
         },
         {
           phase: "P0",
@@ -2290,10 +2295,10 @@
           id: "P0.3",
           title: "Baiki Infinite Respawn (3600 5 0) untuk DNS & Daemon Teras",
           points: [
-            "<strong>Terlaksana:</strong> <code>alphawrt-linemon</code>, <code>alphawrt-chanheal</code>, dan <code>dnsproxy.init</code> (melalui tampalan <code>sed</code> idempoten dalam <code>build.sh</code>) kini menggunakan <code>procd_set_param respawn 3600 5 0</code>.",
+            "<strong>Terlaksana:</strong> <code>ideaswrt-linemon</code>, <code>ideaswrt-chanheal</code>, dan <code>dnsproxy.init</code> (melalui tampalan <code>sed</code> idempoten dalam <code>build.sh</code>) kini menggunakan <code>procd_set_param respawn 3600 5 0</code>.",
             "Disahkan melalui <code>tests/test_syntax.py</code> (<code>test_stability_config_and_respawn</code>) dan <code>sh -n</code>."
           ],
-          files: ["build.sh", "etc/init.d/alphawrt-linemon", "etc/init.d/alphawrt-chanheal", "tests/test_syntax.py"]
+          files: ["build.sh", "etc/init.d/ideaswrt-linemon", "etc/init.d/ideaswrt-chanheal", "tests/test_syntax.py"]
         },
         {
           phase: "P0",
@@ -2317,18 +2322,18 @@
             "<strong>Terlaksana:</strong> Pembantu <code>shift-days</code> dalam <code>wifi-sched</code> dan kemas kini <code>ideas.tools</code> menganjak hari cron <code>on</code> sebanyak <code>(d + 1) % 7</code> apabila <code>off_time &gt; on_time</code>.",
             "Lulus kesemua <strong>9 kes ujian unit</strong> berparameter (<code>test_wifi_sched_shift_days</code>)."
           ],
-          files: ["usr/libexec/alphawrt-ui/wifi-sched", "rpcd/ideas.tools", "tests/test_syntax.py"]
+          files: ["usr/libexec/ideaswrt-ui/wifi-sched", "rpcd/ideas.tools", "tests/test_syntax.py"]
         },
         {
           phase: "P1",
           done: true,
           statusLabel: "Selesai (Kod & Ujian Luar Talian)",
           id: "P1.2",
-          title: "Kurangkan Kehausan Flash SPI-NAND alphawrt-linemon",
+          title: "Kurangkan Kehausan Flash SPI-NAND ideaswrt-linemon",
           points: [
             "<strong>Terlaksana:</strong> Menggantikan <code>touch &amp;&amp; sync</code> setiap 30 minit dengan semakan epoch 2025: tulis sekali bila NTP mula segerak, kemudian setiap <strong>12 jam</strong> sahaja (atau sejam jika NTP belum segerak); sifar <code>sync</code> rutin."
           ],
-          files: ["package/luci-app-alphawrt/root/usr/sbin/alphawrt-linemon"]
+          files: ["package/luci-app-ideaswrt/root/usr/sbin/ideaswrt-linemon"]
         },
         {
           phase: "P1",
@@ -2351,7 +2356,7 @@
           points: [
             "<strong>Terlaksana:</strong> Kaedah <code>connections</code> (Top-K <code>nf_conntrack</code>) &amp; <code>routes</code> (IPv4, IPv6, ARP/Neigh) ditambah ke <code>rpcd/ideas.tools</code> dan dipaparkan dalam tab baharu <code>pages/tools.js</code> (sifar pakej tambahan)."
           ],
-          files: ["rpcd/ideas.tools", "pages/tools.js", "alphawrt-ui.json"]
+          files: ["rpcd/ideas.tools", "pages/tools.js", "ideaswrt-ui.json"]
         },
         {
           phase: "P1",
@@ -2372,9 +2377,9 @@
           id: "P2.1",
           title: "Sejarah Trafik WAN 24 Jam (RAM Sahaja · Sifar Kehausan Flash)",
           points: [
-            "<strong>Terlaksana:</strong> <code>alphawrt-linemon</code> mensampel RX/TX WAN setiap 60s ke <code>/tmp/alphawrt/traf.hist</code> (had 1,440 baris &asymp; 70 KiB RAM, sifar penulisan flash), dibaca oleh <code>ideas.tools.traffic_history</code> dan dipaparkan di <code>pages/tools.js</code>."
+            "<strong>Terlaksana:</strong> <code>ideaswrt-linemon</code> mensampel RX/TX WAN setiap 60s ke <code>/tmp/ideaswrt/traf.hist</code> (had 1,440 baris &asymp; 70 KiB RAM, sifar penulisan flash), dibaca oleh <code>ideas.tools.traffic_history</code> dan dipaparkan di <code>pages/tools.js</code>."
           ],
-          files: ["usr/sbin/alphawrt-linemon", "rpcd/ideas.tools", "pages/tools.js"]
+          files: ["usr/sbin/ideaswrt-linemon", "rpcd/ideas.tools", "pages/tools.js"]
         },
         {
           phase: "P2",
@@ -2397,7 +2402,7 @@
             "<strong>Pilihan:</strong> Tambah klien WireGuard keluar + Policy-Based Routing (<code>pbr</code> / <code>ip rule</code>) + Kill Switch sekiranya mahu menutup jurang terakhir VPN Director.",
             "Kembangkan <code>wifi-sched</code> kepada grid per-hari serta pilihan had masa/lebar jalur (<code>tc</code>) bagi <code>br-guest</code>."
           ],
-          files: ["pages/vpn.js", "usr/libexec/alphawrt-ui/wifi-sched", "rpcd/alphawrt.wifi"]
+          files: ["pages/vpn.js", "usr/libexec/ideaswrt-ui/wifi-sched", "rpcd/ideaswrt.wifi"]
         },
         {
           phase: "P2",
@@ -2409,7 +2414,7 @@
             "<strong>Pilihan:</strong> Tambah pemulihan ping gerbang L3 pilihan bagi Ethernet WAN / PPPoE pegun dan semak sama ada <code>CONFIG_KERNEL_DYNAMIC_DEBUG=y</code> di <code>config/gn630v.config:32</code> boleh dimatikan.",
             "Render semula trek audio binari <code>site/ideaswrt/media/ideaswrt-intro.mp4</code> menggunakan <code>video-studio/narasi.txt</code> terkini apabila bersedia."
           ],
-          files: ["config/gn630v.config:32", "usr/sbin/alphawrt-linemon", "site/ideaswrt/media/ideaswrt-intro.mp4"]
+          files: ["config/gn630v.config:32", "usr/sbin/ideaswrt-linemon", "site/ideaswrt/media/ideaswrt-intro.mp4"]
         }
       ];
 

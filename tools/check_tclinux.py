@@ -65,6 +65,6 @@ print(f"FIT size 0x{fitsize:x}")
 
 if not stock:
     ok(0x100 + fitsize <= 0x600000, "HDR2 + FIT fits in the 6 MiB kernel partition")
-    ok(img[0x600000:0x600004] == b"hsqs", "squashfs at 0x600000 (alphawrt_rootfs)")
-    ok(len(img) - 0x600000 <= 0x1000000, "rootfs part fits in the 16 MiB alphawrt_rootfs partition")
+    ok(img[0x600000:0x600004] == b"hsqs", "squashfs at 0x600000 (ideaswrt_rootfs)")
+    ok(len(img) - 0x600000 <= 0x1000000, "rootfs part fits in the 16 MiB ideaswrt_rootfs partition")
 print("all checks passed")

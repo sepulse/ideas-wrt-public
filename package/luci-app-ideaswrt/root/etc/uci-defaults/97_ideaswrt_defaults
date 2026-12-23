@@ -1,0 +1,35 @@
+#!/bin/sh
+# IDEAS WRT first-boot defaults:
+# - Move stock OpenWrt 192.168.1.1 LAN IP to 192.168.50.1 on fresh installs so
+#   the box never clashes with HQ (192.168.0.1) or HUB (192.168.1.1) routers.
+#   Existing sysupgrade installs (ideaswrt.setup.done=1) and custom LAN IPs
+#   are preserved untouched.
+# - Default timezone to Asia/Kuala_Lumpur (+08) while still at stock UTC.
+
+UCI_BIN="${DEFAULTS_UCI:-uci}"
+BANNER_FILE="${DEFAULTS_BANNER:-/etc/banner}"
+
+done_flag=$("$UCI_BIN" -q get ideaswrt.setup.done 2>/dev/null || true)
+lan_ip=$("$UCI_BIN" -q get network.lan.ipaddr 2>/dev/null || true)
+lan_proto=$("$UCI_BIN" -q get network.lan.proto 2>/dev/null || true)
+
+if [ "$done_flag" != "1" ] && [ "$lan_proto" != "dhcp" ] &&
+	{ [ -z "$lan_ip" ] || [ "$lan_ip" = "192.168.1.1" ]; }; then
+	"$UCI_BIN" set network.lan.ipaddr=192.168.50.1
+	"$UCI_BIN" set network.lan.netmask=255.255.255.0
+	"$UCI_BIN" commit network
+	if [ -f "$BANNER_FILE" ] && grep -q 'http://192\.168\.1\.1' "$BANNER_FILE" 2>/dev/null; then
+		sed -i 's|http://192\.168\.1\.1|http://192.168.50.1|g' "$BANNER_FILE"
+	fi
+fi
+
+tz=$("$UCI_BIN" -q get system.@system[0].timezone 2>/dev/null || true)
+zn=$("$UCI_BIN" -q get system.@system[0].zonename 2>/dev/null || true)
+
+if { [ -z "$tz" ] || [ "$tz" = "UTC" ]; } && [ -z "$zn" ]; then
+	"$UCI_BIN" set system.@system[0].zonename='Asia/Kuala_Lumpur'
+	"$UCI_BIN" set system.@system[0].timezone='<+08>-8'
+	"$UCI_BIN" commit system
+fi
+
+exit 0

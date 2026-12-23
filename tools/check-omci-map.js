@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Checks the provisioning map's decoder (luci-app-alphawrt, alphawrt/omcime.js):
+ * Checks the provisioning map's decoder (luci-app-ideaswrt, ideaswrt/omcime.js):
  * the graph it builds from a small MIB, and, given the kernel's me.c, that its
  * attribute offsets, sizes and access match the kernel's table.
  *
@@ -13,7 +13,7 @@ String.prototype.format = function(...a) {
 	return this.replace(/%[ds]/g, () => a.shift());
 };
 
-const file = path.join(__dirname, '../package/luci-app-alphawrt/htdocs/luci-static/resources/alphawrt/omcime.js');
+const file = path.join(__dirname, '../package/luci-app-ideaswrt/htdocs/luci-static/resources/ideaswrt/omcime.js');
 const me = new Function('baseclass', fs.readFileSync(file, 'utf8'))({ extend: o => o });
 
 /* kernel table name -> class */

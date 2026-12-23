@@ -2,7 +2,7 @@
 
 **Calon untuk binaan Linux. Belum disahkan untuk flash atau keluaran stabil.**
 
-Skop hanya untuk Skyworth GN630V AX3000 putih, EN7523. Semak varian fizikal pada label. Varian 2.5G dan edisi sekolah berada di luar skop. Nota pemasangan AlphaWRT diwarisi daripada projek asal dan perlu disahkan pada unit ujian yang sepadan.
+Skop hanya untuk Skyworth GN630V AX3000 putih, EN7523. Semak varian fizikal pada label. Varian 2.5G dan edisi sekolah berada di luar skop. Nota pemasangan IDEAS WRT diwarisi daripada projek asal dan perlu disahkan pada unit ujian yang sepadan.
 
 ## Hasil audit sumber dan simulasi tempatan
 

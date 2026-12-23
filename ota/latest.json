@@ -1,0 +1,9 @@
+{
+  "board": "skyworth,gn630v",
+  "edition": "public",
+  "version": "1.0.0-public",
+  "released": "2026-12-23",
+  "notes": "IDEAS WRT 1.0.0-public: Default LAN 192.168.50.1, Quick Setup Router/AP Mode (DHCP & Static IP), silenced non-PON LOS/PON LEDs, standalone Merlin-parity DNS Director (no Pi-hole), SQM+PPE fix, full IDEAS WRT rebrand, and authenticated online OTA updates.",
+  "sysupgrade_url": "https://raw.githubusercontent.com/sepulse/ideas-wrt-public/main/dist/ideaswrt-1.0.0-public-r38644+70-936a9a06c8-airoha-en7523-skyworth_gn630v-squashfs-sysupgrade.bin",
+  "sha256": "66ccecef8ebd159120c7099a4aeb8e012c9914b5b6be65a977afa0eb06877a82"
+}

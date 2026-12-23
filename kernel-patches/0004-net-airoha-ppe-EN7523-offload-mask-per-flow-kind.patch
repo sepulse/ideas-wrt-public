@@ -10,7 +10,7 @@ software flowtable.
 
 On the GN630V the IPv6 FOE entries still use the AN7581 layout (data and
 ib2 right after the ports, SMAC_ID index), which the vendor hw_nat lays
-out differently on EN7523; AlphaWRT 0.5 needed that fixed before IPv6
+out differently on EN7523; IDEAS WRT 0.5 needed that fixed before IPv6
 flows passed traffic. Until that is ported to this driver, the mask
 keeps IPv6 and bridged flows in software, and lets them be tried at
 runtime.

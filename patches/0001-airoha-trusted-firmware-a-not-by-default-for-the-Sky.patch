@@ -9,19 +9,19 @@ The GN630V keeps its vendor bootloader, so it needs none of the EN7523 TF-A imag
  .../boot/arm-trusted-firmware-airoha/Makefile |   9 +-
  .../base-files/etc/board.d/03_gn630v_wifi     |  69 +++++++++++
  .../etc/hotplug.d/ieee80211/12-gn630v-wifi    |  35 ++++++
- .../etc/uci-defaults/95_alphawrt_dns          |  33 +++++
- .../base-files/lib/preinit/79_alphawrt_ubi    |  25 ++++
- .../en7523/base-files/lib/upgrade/alphawrt.sh | 116 ++++++++++++++++++
- .../base-files/usr/sbin/alphawrt-bootbank     |  49 ++++++++
+ .../etc/uci-defaults/95_ideaswrt_dns          |  33 +++++
+ .../base-files/lib/preinit/79_ideaswrt_ubi    |  25 ++++
+ .../en7523/base-files/lib/upgrade/ideaswrt.sh | 116 ++++++++++++++++++
+ .../base-files/usr/sbin/ideaswrt-bootbank     |  49 ++++++++
  target/linux/airoha/image/tclinux-fit.sh      |  70 +++++++++++
  target/linux/airoha/image/tclinux-trx.sh      |  19 ++-
  9 files changed, 420 insertions(+), 5 deletions(-)
  create mode 100755 target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
  create mode 100755 target/linux/airoha/en7523/base-files/etc/hotplug.d/ieee80211/12-gn630v-wifi
- create mode 100755 target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
- create mode 100644 target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
- create mode 100644 target/linux/airoha/en7523/base-files/lib/upgrade/alphawrt.sh
- create mode 100755 target/linux/airoha/en7523/base-files/usr/sbin/alphawrt-bootbank
+ create mode 100755 target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
+ create mode 100644 target/linux/airoha/en7523/base-files/lib/preinit/79_ideaswrt_ubi
+ create mode 100644 target/linux/airoha/en7523/base-files/lib/upgrade/ideaswrt.sh
+ create mode 100755 target/linux/airoha/en7523/base-files/usr/sbin/ideaswrt-bootbank
  create mode 100755 target/linux/airoha/image/tclinux-fit.sh
 
 diff --git a/package/boot/arm-trusted-firmware-airoha/Makefile b/package/boot/arm-trusted-firmware-airoha/Makefile
@@ -152,7 +152,7 @@ index 0000000000..31c69b1af3
 +. /lib/functions/system.sh
 +
 +[ "$(board_name)" = "skyworth,gn630v" ] || exit 0
-+[ "$(uci -q get wireless.alphawrt.tuned)" = 1 ] && exit 0
++[ "$(uci -q get wireless.ideaswrt.tuned)" = 1 ] && exit 0
 +uci -q get wireless.radio1 >/dev/null || exit 0
 +
 +base=$(cat /sys/class/net/eth0/address)		# eth0 = U-Boot env ethaddr
@@ -171,17 +171,17 @@ index 0000000000..31c69b1af3
 +	done
 +done
 +
-+uci set wireless.alphawrt=alphawrt
-+uci set wireless.alphawrt.tuned=1
++uci set wireless.ideaswrt=ideaswrt
++uci set wireless.ideaswrt.tuned=1
 +uci commit wireless
-diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
+diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
 new file mode 100755
 index 0000000000..c83f54056d
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
++++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
 @@ -0,0 +1,33 @@
 +#!/bin/sh
-+# AlphaWRT: encrypted DNS by default. dnsmasq still serves the LAN, but
++# IDEAS WRT: encrypted DNS by default. dnsmasq still serves the LAN, but
 +# forwards everything to dnsproxy (127.0.0.1#5353), which asks the upstreams
 +# over DNS-over-QUIC and DNS-over-HTTPS (HTTP/3 when the server offers it),
 +# with DNS-over-TLS as the fallback. The plain bootstrap servers only resolve
@@ -213,52 +213,52 @@ index 0000000000..c83f54056d
 +EOF
 +
 +exit 0
-diff --git a/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi b/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
+diff --git a/target/linux/airoha/en7523/base-files/lib/preinit/79_ideaswrt_ubi b/target/linux/airoha/en7523/base-files/lib/preinit/79_ideaswrt_ubi
 new file mode 100644
 index 0000000000..1aacb8bce3
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/lib/preinit/79_alphawrt_ubi
++++ b/target/linux/airoha/en7523/base-files/lib/preinit/79_ideaswrt_ubi
 @@ -0,0 +1,25 @@
 +# Attach the GN630V overlay UBI before mount_root, so fstools finds the
 +# rootfs_data volume. Only the data partition of the bank we booted from, and
 +# only on flash boots (an initramfs RAM boot passes no root=).
 +
-+alphawrt_preinit_ubi() {
++ideaswrt_preinit_ubi() {
 +	local bank data
 +
 +	[ "$(board_name)" = "skyworth,gn630v" ] || return 0
-+	. /lib/upgrade/alphawrt.sh
++	. /lib/upgrade/ideaswrt.sh
 +
-+	bank=$(alphawrt_bank) || return 0
-+	data=$(alphawrt_part "$bank" data) || return 0
++	bank=$(ideaswrt_bank) || return 0
++	data=$(ideaswrt_part "$bank" data) || return 0
 +
 +	# first boot in this bank (e.g. after the stock web upgrade): the data
 +	# partition still holds the tail of the old stock image, not UBI
-+	if alphawrt_is_ubi "$data"; then
-+		alphawrt_ubi_attach "$data" || return 0
++	if ideaswrt_is_ubi "$data"; then
++		ideaswrt_ubi_attach "$data" || return 0
 +	else
-+		alphawrt_ubi_attach "$data" format || return 0
++		ideaswrt_ubi_attach "$data" format || return 0
 +	fi
-+	alphawrt_rootfs_data
++	ideaswrt_rootfs_data
 +	return 0
 +}
 +
-+boot_hook_add preinit_main alphawrt_preinit_ubi
-diff --git a/target/linux/airoha/en7523/base-files/lib/upgrade/alphawrt.sh b/target/linux/airoha/en7523/base-files/lib/upgrade/alphawrt.sh
++boot_hook_add preinit_main ideaswrt_preinit_ubi
+diff --git a/target/linux/airoha/en7523/base-files/lib/upgrade/ideaswrt.sh b/target/linux/airoha/en7523/base-files/lib/upgrade/ideaswrt.sh
 new file mode 100644
 index 0000000000..fcfa7e9819
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/lib/upgrade/alphawrt.sh
++++ b/target/linux/airoha/en7523/base-files/lib/upgrade/ideaswrt.sh
 @@ -0,0 +1,116 @@
-+# AlphaWRT on the Skyworth GN630V runs from either flash bank. The vendor
++# IDEAS WRT on the Skyworth GN630V runs from either flash bank. The vendor
 +# U-Boot passes root=/dev/mtdblock3 when it boots bank A and /dev/mtdblock6
-+# for bank B; everything that writes flash asks alphawrt_bank first and only
++# for bank B; everything that writes flash asks ideaswrt_bank first and only
 +# ever touches that bank, so the other bank keeps stock as the fallback.
 +# Only shell builtins and "busybox <applet>": these run in the sysupgrade
 +# stage2 ramdisk too, which has few applet links.
 +
 +# print "a" or "b" for the bank we booted from, nothing for a RAM boot
-+alphawrt_bank() {
++ideaswrt_bank() {
 +	local cmdline arg bank=
 +
 +	read -r cmdline < /proc/cmdline
@@ -272,22 +272,22 @@ index 0000000000..fcfa7e9819
 +	[ -n "$bank" ] && echo "$bank"
 +}
 +
-+# alphawrt_part <a|b> <kernel|rootfs|data>: the partition label
-+alphawrt_part() {
++# ideaswrt_part <a|b> <kernel|rootfs|data>: the partition label
++ideaswrt_part() {
 +	case "$1:$2" in
 +	a:kernel) echo kernel ;;
-+	a:rootfs) echo alphawrt_rootfs ;;
-+	a:data) echo alphawrt_data ;;
++	a:rootfs) echo ideaswrt_rootfs ;;
++	a:data) echo ideaswrt_data ;;
 +	b:kernel) echo kernel_b ;;
-+	b:rootfs) echo alphawrt_rootfs_b ;;
-+	b:data) echo alphawrt_data_b ;;
++	b:rootfs) echo ideaswrt_rootfs_b ;;
++	b:data) echo ideaswrt_data_b ;;
 +	*) return 1 ;;
 +	esac
 +}
 +
-+# alphawrt_set_bootflag <a|b>: the bank U-Boot boots next. The flag is one
++# ideaswrt_set_bootflag <a|b>: the bank U-Boot boots next. The flag is one
 +# ASCII byte ('0' = A, '1' = B) alone in its 128 KiB block.
-+alphawrt_set_bootflag() {
++ideaswrt_set_bootflag() {
 +	local flag
 +
 +	case "$1" in
@@ -299,8 +299,8 @@ index 0000000000..fcfa7e9819
 +		busybox tr '\000' '\377'; } | mtd -q write - bootflag
 +}
 +
-+# alphawrt_get_bootflag: "a" or "b" as U-Boot will read it ("a" when erased)
-+alphawrt_get_bootflag() {
++# ideaswrt_get_bootflag: "a" or "b" as U-Boot will read it ("a" when erased)
++ideaswrt_get_bootflag() {
 +	local mtdnum flag
 +
 +	mtdnum=$(find_mtd_index bootflag)
@@ -311,7 +311,7 @@ index 0000000000..fcfa7e9819
 +
 +# No devtmpfs on this kernel: procd creates /dev nodes from hotplug events,
 +# too late for a UBI device or volume used right after it appears.
-+alphawrt_ubi_node() {
++ideaswrt_ubi_node() {
 +	local maj min
 +
 +	[ -c "/dev/$1" ] && return 0
@@ -319,10 +319,10 @@ index 0000000000..fcfa7e9819
 +	busybox mknod "/dev/$1" c "$maj" "$min"
 +}
 +
-+# alphawrt_ubi_attach <mtd-label> [format]: attach as ubi0 (-b 2: UBI's
++# ideaswrt_ubi_attach <mtd-label> [format]: attach as ubi0 (-b 2: UBI's
 +# default bad-block reserve is sized for the whole 256 MiB chip and would
 +# take half of a 10 MiB partition). With "format", erase and format it first.
-+alphawrt_ubi_attach() {
++ideaswrt_ubi_attach() {
 +	local mtdnum
 +
 +	mtdnum=$(find_mtd_index "$1")
@@ -332,11 +332,11 @@ index 0000000000..fcfa7e9819
 +		ubiformat "/dev/mtd$mtdnum" -y -q || return 1
 +	fi
 +	ubiattach -m "$mtdnum" -d 0 -b 2 >/dev/null 2>&1 || return 1
-+	alphawrt_ubi_node ubi0
++	ideaswrt_ubi_node ubi0
 +}
 +
 +# does the partition start with a UBI erase-counter header?
-+alphawrt_is_ubi() {
++ideaswrt_is_ubi() {
 +	local mtdnum
 +
 +	mtdnum=$(find_mtd_index "$1")
@@ -345,7 +345,7 @@ index 0000000000..fcfa7e9819
 +}
 +
 +# print the ubi0 volume (e.g. ubi0_0) named rootfs_data, if any
-+alphawrt_find_rootfs_data() {
++ideaswrt_find_rootfs_data() {
 +	local vol name
 +
 +	for vol in /sys/class/ubi/ubi0_*; do
@@ -357,44 +357,44 @@ index 0000000000..fcfa7e9819
 +}
 +
 +# make sure ubi0 has a rootfs_data volume with a /dev node
-+alphawrt_rootfs_data() {
++ideaswrt_rootfs_data() {
 +	local vol
 +
-+	vol=$(alphawrt_find_rootfs_data) || {
++	vol=$(ideaswrt_find_rootfs_data) || {
 +		ubimkvol /dev/ubi0 -N rootfs_data -m >/dev/null 2>&1 || return 1
-+		vol=$(alphawrt_find_rootfs_data) || return 1
++		vol=$(ideaswrt_find_rootfs_data) || return 1
 +	}
-+	alphawrt_ubi_node "$vol"
++	ideaswrt_ubi_node "$vol"
 +}
-diff --git a/target/linux/airoha/en7523/base-files/usr/sbin/alphawrt-bootbank b/target/linux/airoha/en7523/base-files/usr/sbin/alphawrt-bootbank
+diff --git a/target/linux/airoha/en7523/base-files/usr/sbin/ideaswrt-bootbank b/target/linux/airoha/en7523/base-files/usr/sbin/ideaswrt-bootbank
 new file mode 100755
 index 0000000000..402eb1fc1d
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/usr/sbin/alphawrt-bootbank
++++ b/target/linux/airoha/en7523/base-files/usr/sbin/ideaswrt-bootbank
 @@ -0,0 +1,49 @@
 +#!/bin/sh
 +# Choose which flash bank the vendor U-Boot boots next on the Skyworth GN630V.
 +#
-+#   alphawrt-bootbank          show the running bank, the next-boot bank and
++#   ideaswrt-bootbank          show the running bank, the next-boot bank and
 +#                              what each bank holds
-+#   alphawrt-bootbank stock    boot the other bank (stock) from the next boot
-+#   alphawrt-bootbank a|b      boot bank A or B from the next boot
++#   ideaswrt-bootbank stock    boot the other bank (stock) from the next boot
++#   ideaswrt-bootbank a|b      boot bank A or B from the next boot
 +
 +. /lib/functions.sh
-+. /lib/upgrade/alphawrt.sh
++. /lib/upgrade/ideaswrt.sh
 +
 +bank_holds() {
 +	local mtdnum magic version
 +
-+	mtdnum=$(find_mtd_index "$(alphawrt_part "$1" kernel)")
++	mtdnum=$(find_mtd_index "$(ideaswrt_part "$1" kernel)")
 +	magic=$(dd if="/dev/mtd$mtdnum" bs=4 count=1 2>/dev/null)
 +	[ "$magic" = HDR2 ] || { echo "no bootable image"; return 1; }
 +	version=$(dd if="/dev/mtd$mtdnum" bs=1 skip=16 count=31 2>/dev/null | tr -d '\0\n')
 +	echo "$version"
 +}
 +
-+running=$(alphawrt_bank)
-+next=$(alphawrt_get_bootflag)
++running=$(ideaswrt_bank)
++next=$(ideaswrt_get_bootflag)
 +
 +case "$1" in
 +"")
@@ -408,12 +408,12 @@ index 0000000000..402eb1fc1d
 +	[ -n "$running" ] || { echo "not booted from flash" >&2; exit 1; }
 +	[ "$running" = a ] && other=b || other=a
 +	holds=$(bank_holds $other) || { echo "bank $other: $holds, not switching" >&2; exit 1; }
-+	alphawrt_set_bootflag $other || exit 1
++	ideaswrt_set_bootflag $other || exit 1
 +	echo "next boot: bank $other ($holds). Reboot to switch."
 +	;;
 +a|b)
 +	holds=$(bank_holds "$1") || { echo "bank $1: $holds, not switching" >&2; exit 1; }
-+	alphawrt_set_bootflag "$1" || exit 1
++	ideaswrt_set_bootflag "$1" || exit 1
 +	echo "next boot: bank $1 ($holds). Reboot to switch."
 +	;;
 +*)

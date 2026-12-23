@@ -8,7 +8,7 @@ the ONU first reported, and stock ONUs send it space-padded to the full
 20 bytes. Pad the configured value with spaces instead of leaving the
 tail zero.
 
-From airoha/kernel dc8e1469bb by AK Sharma, as carried by AlphaWRT on
+From airoha/kernel dc8e1469bb by AK Sharma, as carried by IDEAS WRT on
 the earlier xPON driver; the rest of that change is covered by this
 OMCI agent.
 ---

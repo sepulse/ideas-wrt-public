@@ -6,7 +6,7 @@ Subject: [PATCH] airoha: en7523: gn630v: move LED settings onto the new LED
 
 The board dts now names its LEDs by colour and function
 (green:status-6, red:alarm-10, ...). Move LED sections a sysupgrade
-from AlphaWRT 0.5 kept onto the new names.
+from IDEAS WRT 0.5 kept onto the new names.
 ---
  .../base-files/etc/uci-defaults/97_gn630v_leds  | 17 +++++++++++++++++
  1 file changed, 17 insertions(+)
@@ -19,7 +19,7 @@ index 6ea14bdf7d..176d7cdd22 100755
  . /lib/functions.sh
  [ "$(board_name)" = "skyworth,gn630v" ] || exit 0
  
-+# AlphaWRT 0.6 names the board LEDs by colour and function: move LED
++# IDEAS WRT 0.6 names the board LEDs by colour and function: move LED
 +# sections an upgrade from 0.5 kept onto the new names
 +for s in $(uci -q show system | sed -n "s/^system\\.\\([^.]*\\)\\.sysfs=.*/\\1/p"); do
 +	case "$(uci -q get system.$s.sysfs)" in

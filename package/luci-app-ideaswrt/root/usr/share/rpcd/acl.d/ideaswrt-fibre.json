@@ -1,0 +1,31 @@
+{
+	"ideaswrt-fibre": {
+		"description": "Grant read access to the IDEAS WRT fibre topology",
+		"read": {
+			"ubus": {
+				"ideaswrt": [
+					"line"
+				],
+				"ideaswrt.fibre": [
+					"status",
+					"topology",
+					"detail",
+					"map"
+				],
+				"luci-rpc": [
+					"getDHCPLeases",
+					"getNetworkDevices",
+					"getWirelessDevices"
+				],
+				"network.interface": [
+					"dump",
+					"status"
+				]
+			},
+			"uci": [
+				"ideaswrt",
+				"network"
+			]
+		}
+	}
+}

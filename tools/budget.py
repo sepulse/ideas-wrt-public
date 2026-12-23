@@ -7,7 +7,7 @@
 
 Reads the factory image and manifest in bin/targets/airoha/en7523/: kernel
 (HDR2 + FIT) against the 6 MiB kernel partition, the rootfs squashfs against
-the 14 MiB budget (of the 16 MiB alphawrt_rootfs partition), and each
+the 14 MiB budget (of the 16 MiB ideaswrt_rootfs partition), and each
 package's .apk size against the baseline (default config/budget-baseline.tsv).
 The .apk sizes are compressed, so they only approximate what a package adds
 to the squashfs.

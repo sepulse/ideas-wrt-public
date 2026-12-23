@@ -1,0 +1,102 @@
+{
+	"basic": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/home": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/fibre": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/wifi": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/devices": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/system": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/quicksetup": {
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/redirect"
+		}
+	},
+	"basic/vpn": {
+		"action": {
+			"type": "alias",
+			"path": "admin/network/network"
+		}
+	},
+	"admin/status/fibre": {
+		"title": "Fibre diagnostics",
+		"order": 15,
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/fibre"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-ideaswrt"
+			]
+		}
+	},
+	"admin/status/fibre-provisioning": {
+		"title": "Fibre provisioning",
+		"order": 17,
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/provisioning"
+		},
+		"depends": {
+			"acl": [
+				"ideaswrt-fibre"
+			]
+		}
+	},
+	"admin/status/cpu": {
+		"title": "CPU and memory",
+		"order": 18,
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/cpu"
+		},
+		"depends": {
+			"acl": [
+				"luci-app-ideaswrt"
+			]
+		}
+	},
+	"admin/status/fibre-topology": {
+		"title": "Fibre topology",
+		"order": 16,
+		"action": {
+			"type": "view",
+			"path": "ideaswrt/topology"
+		},
+		"depends": {
+			"acl": [
+				"ideaswrt-fibre"
+			]
+		}
+	}
+}

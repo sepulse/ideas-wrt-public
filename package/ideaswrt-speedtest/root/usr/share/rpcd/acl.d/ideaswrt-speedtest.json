@@ -1,0 +1,15 @@
+{
+	"ideaswrt-speedtest": {
+		"description": "Internet speed test (Simple UI Speed test page)",
+		"read": {
+			"ubus": {
+				"ideaswrt-speedtest": [ "servers", "status" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"ideaswrt-speedtest": [ "start", "stop" ]
+			}
+		}
+	}
+}

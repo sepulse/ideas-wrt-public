@@ -1,5 +1,5 @@
 #
-# Pi-hole web admin pages (served by pihole-FTL) for AlphaWRT.
+# Pi-hole web admin pages (served by pihole-FTL) for IDEAS WRT.
 #
 
 include $(TOPDIR)/rules.mk

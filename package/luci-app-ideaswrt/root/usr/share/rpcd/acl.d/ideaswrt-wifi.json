@@ -1,0 +1,30 @@
+{
+	"ideaswrt-wifi": {
+		"description": "Grant access to the IDEAS WRT Wi-Fi page",
+		"read": {
+			"ubus": {
+				"ideaswrt.wifi": [
+					"status"
+				]
+			},
+			"uci": [
+				"usteer",
+				"wireless"
+			]
+		},
+		"write": {
+			"ubus": {
+				"ideaswrt.wifi": [
+					"guest_setup"
+				]
+			},
+			"uci": [
+				"dhcp",
+				"firewall",
+				"network",
+				"usteer",
+				"wireless"
+			]
+		}
+	}
+}

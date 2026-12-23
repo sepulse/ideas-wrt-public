@@ -1,0 +1,16 @@
+{
+	"ideaswrt-pihole": {
+		"description": "Pi-hole on/off, presets, stats and lists",
+		"read": {
+			"ubus": {
+				"ideaswrt-pihole": [ "status", "stats", "lists", "presets" ]
+			},
+			"uci": [ "pihole" ]
+		},
+		"write": {
+			"ubus": {
+				"ideaswrt-pihole": [ "set", "update", "pause", "set_lists" ]
+			}
+		}
+	}
+}

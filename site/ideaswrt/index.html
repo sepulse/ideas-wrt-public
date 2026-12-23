@@ -43,7 +43,7 @@
         "inLanguage": "ms-MY",
         "isPartOf": { "@id": "https://ideaskuching.org/#website" },
         "about": { "@id": "https://ideaskuching.org/#organization" },
-        "dateModified": "2026-12-21"
+        "dateModified": "2026-12-22"
       },
       {
         "@type": "BreadcrumbList",
@@ -87,7 +87,7 @@
             "name": "Bolehkah saya kembali ke firmware asal TM Unifi?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Boleh. Pemasangan melalui halaman web stok menulis IDEAS WRT ke bank tidak aktif, manakala firmware stok kekal utuh di bank sebelah. Anda boleh kembali melalui arahan alphawrt-bootbank stock dan reboot."
+              "text": "Boleh. Pemasangan melalui halaman web stok menulis IDEAS WRT ke bank tidak aktif, manakala firmware stok kekal utuh di bank sebelah. Anda boleh kembali melalui arahan ideaswrt-bootbank stock dan reboot."
             }
           },
           {
@@ -373,7 +373,7 @@
         <li class="pillar">
           <span class="pillar-num" aria-hidden="true">01</span>
           <h3>Kestabilan 24/7, GPON &amp; Pemulihan Sendiri</h3>
-          <p>Timbunan gentian <code>net/xpon</code> terbuka dengan watchdog PON automatik (hidupkan semula MAC/PHY jika tersekat 120 saat), pemulihan laluan data OLT (<code>alphawrt-linemon</code>) serta <strong>respawn tanpa had</strong> bagi perkhidmatan teras (<code>dnsmasq</code>, <code>dnsproxy</code>, <code>linemon</code>, <code>chanheal</code>). Disokong <strong>65,536 slot conntrack</strong> (4× lalai), <code>min_free_kbytes=30000</code>, log RAM dihadkan 512 KiB serta <code>panic_on_oops</code> but semula 5 saat.</p>
+          <p>Timbunan gentian <code>net/xpon</code> terbuka dengan watchdog PON automatik (hidupkan semula MAC/PHY jika tersekat 120 saat), pemulihan laluan data OLT (<code>ideaswrt-linemon</code>) serta <strong>respawn tanpa had</strong> bagi perkhidmatan teras (<code>dnsmasq</code>, <code>dnsproxy</code>, <code>linemon</code>, <code>chanheal</code>). Disokong <strong>65,536 slot conntrack</strong> (4× lalai), <code>min_free_kbytes=30000</code>, log RAM dihadkan 512 KiB serta <code>panic_on_oops</code> but semula 5 saat.</p>
         </li>
         <li class="pillar">
           <span class="pillar-num" aria-hidden="true">02</span>
@@ -700,7 +700,7 @@
               <li>Log masuk ke halaman web firmware asal router anda melalui pelayar, kemudian buka menu <strong>System → Upgrade</strong>.</li>
               <li>Pilih jenis <strong>firmware</strong>, muat naik fail <code>*-squashfs-tclinux-factory.bin</code> dan mulakan pemasangan.</li>
               <li><strong>Tunggu dengan sabar (5 hingga 10 minit):</strong> Router akan menulis imej IDEAS WRT ke bank tidak aktif, menukar <code>bootflag</code>, but semula dan memformat ruang simpanan tetapan (overlay) buat kali pertama. <strong>Jangan sentuh atau tutup kuasa</strong> walaupun lampu kelihatan berhenti seketika.</li>
-              <li>Apabila komputer anda menerima alamat IP dalam julat <code>192.168.1.x</code>, buka pelayar dan layari <code>http://192.168.1.1</code>.</li>
+              <li>Apabila komputer anda menerima alamat IP dalam julat <code>192.168.50.x</code>, buka pelayar dan layari <code>http://192.168.50.1</code> (alamat lalai <code>192.168.50.1</code> dipilih khas untuk mengelak pertindihan IP dengan rangkaian TM Unifi <code>192.168.0.1</code> atau MikroTik/OpenWrt <code>192.168.1.1</code>).</li>
               <li><strong>Tetapkan kata laluan pentadbir awal:</strong> Pada log masuk pertama (nama pengguna <code>root</code>, kata laluan kosong), IDEAS WRT akan meminta anda mencipta kata laluan pentadbir yang kukuh sebelum memaparkan papan pemuka tetapan.</li>
             </ol>
             <div class="callout callout-info">
@@ -717,7 +717,7 @@
             <p>Pilih pembekal gentian Malaysia anda tanpa perlu meneka tetapan VLAN.</p>
           </div>
           <div class="step-body">
-            <p>Buka <strong>Quick Setup → Internet</strong> (atau dari papan pemuka: <strong>Internet (WAN) → Sambungan</strong>). Pilih profil ISP yang sepadan, masukkan kelayakan PPPoE jika diperlukan, semak ID VLAN sebelum menyimpan, kemudian teruskan ke penetapan nama Wi-Fi.</p>
+            <p>Buka <strong>Quick Setup</strong> dan pilih mod operasi pada Langkah 1: <strong>Mod Router</strong> (lalai <code>192.168.50.1</code> — pilih profil ISP Malaysia, masukkan kelayakan PPPoE jika diperlukan, semak ID VLAN, lalu tetapkan Wi-Fi) atau <strong>Mod Access Point (AP)</strong> (menggabungkan semua 4 port LAN untuk menyambung ke router utama sedia ada dengan pilihan <strong>Auto DHCP + IP sandaran <code>192.168.50.254</code></strong> atau <strong>IP Statik</strong> untuk tapak HQ/HUB).</p>
             <p>Jika anda menggunakan <strong>gentian terus ke port PON (GPON)</strong> dan router GN630V ini dibekalkan khas oleh TM untuk talian anda, buka <strong>Quick Setup → Unifi (TM)</strong> dan klik pilihan <em>“Use the identity saved by the stock firmware”</em> pada langkah identiti gentian untuk menyalin identiti GPON stok secara automatik. Jangan gunakan pilihan ini jika unit dibeli terpakai daripada talian lain.</p>
 
             <div class="isp-tools">
@@ -756,7 +756,7 @@
             </div>
 
             <div class="callout">
-              <strong>Penting mengenai “Kosong” &amp; Mod AP/Bridge:</strong> <em>Kosong</em> bermaksud tiada tag VLAN — <strong>jangan masukkan angka <code>0</code></strong> dalam medan VLAN. Jika modem/router utama anda sudah mengurus PPPoE, pilih mod <strong>Access Point (AP)</strong> atau <strong>Bridge</strong> (pengurusan DNS kekal pada router utama).
+              <strong>Penting mengenai “Kosong”, Mod AP/Bridge &amp; LED LOS:</strong> <em>Kosong</em> bermaksud tiada tag VLAN — <strong>jangan masukkan angka <code>0</code></strong> dalam medan VLAN. Jika modem/router utama anda sudah mengurus PPPoE, pilih <strong>Mod Access Point (AP)</strong> (Auto DHCP dengan sandaran <code>192.168.50.254</code> atau IP Statik) atau <strong>Bridge</strong> (pengurusan DNS kekal pada router utama). Dalam mod <strong>AP</strong> dan <strong>Ethernet WAN</strong> tanpa kabel gentian, <strong>LED merah <code>LOS</code> dan <code>PON</code> dimatikan secara automatik</strong> supaya tidak berkelip.
             </div>
           </div>
         </article>
@@ -818,7 +818,7 @@
               <li><strong>Salah tetapan rangkaian:</strong> Perubahan melalui Quick Setup / Manual mempunyai perlindungan <strong>undur automatik 90 saat</strong> jika pengesahan daripada pelayar tidak diterima.</li>
               <li><strong>Reset kilang (butang fizikal):</strong> Tahan butang <em>Reset</em> di belakang router selama <strong>5 saat atau lebih</strong> (tekanan singkat hanya memulakan semula router).</li>
               <li><strong>Reset kilang (perisian / SSH):</strong> Jalankan <code>firstboot -y &amp;&amp; reboot</code>.</li>
-              <li><strong>Kembali ke firmware stok TM (Dwi-Bank Rollback):</strong> Sambung melalui SSH ke <code>root@192.168.1.1</code> dan jalankan arahan berikut untuk menukar but semula ke bank stok asal:</li>
+              <li><strong>Kembali ke firmware stok TM (Dwi-Bank Rollback):</strong> Sambung melalui SSH ke <code>root@192.168.50.1</code> (atau IP pengurusan AP anda) dan jalankan arahan berikut untuk menukar but semula ke bank stok asal:</li>
             </ul>
 
             <div class="cmd-block">
@@ -826,7 +826,7 @@
                 <span>SSH pada IDEAS WRT — tukar kembali ke bank stok TM</span>
                 <button class="cmd-copy" type="button" data-copy-target="cmd-rollback">Salin arahan</button>
               </div>
-              <pre><code id="cmd-rollback">alphawrt-bootbank stock &amp;&amp; reboot</code></pre>
+              <pre><code id="cmd-rollback">ideaswrt-bootbank stock &amp;&amp; reboot</code></pre>
             </div>
 
             <div class="callout callout-info">
@@ -853,7 +853,7 @@
         </details>
         <details>
           <summary><span>Bolehkah saya kembali ke firmware asal TM Unifi jika berubah fikiran?</span><span class="toggle" aria-hidden="true"></span></summary>
-          <div class="faq-answer"><p>Boleh. Apabila anda memasang imej <code>tclinux-factory.bin</code> dari halaman web stok, ia ditulis ke bank tidak aktif. Firmware stok anda kekal utuh pada bank sebelah. Untuk kembali, log masuk SSH dan jalankan <code>alphawrt-bootbank stock &amp;&amp; reboot</code>.</p></div>
+          <div class="faq-answer"><p>Boleh. Apabila anda memasang imej <code>tclinux-factory.bin</code> dari halaman web stok, ia ditulis ke bank tidak aktif. Firmware stok anda kekal utuh pada bank sebelah. Untuk kembali, log masuk SSH dan jalankan <code>ideaswrt-bootbank stock &amp;&amp; reboot</code>.</p></div>
         </details>
         <details>
           <summary><span>Mengapa IDEAS WRT lebih stabil daripada firmware asal TM Unifi?</span><span class="toggle" aria-hidden="true"></span></summary>

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Exercise the exact public updater functions without fetching firmware or touching a router.
 set -eu
-rpc=package/alphawrt-ui/root/usr/libexec/rpcd/ideas.ota
+rpc=package/ideaswrt-ui/root/usr/libexec/rpcd/ideas.ota
 sh -n "$rpc"
 functions=$(sed -n '/^relation() {/,/^if \[ "\$2" != status \]; then/{ /^if \[ "\$2" != status \]; then/!p; }' "$rpc")
 scratch=$(mktemp -d)

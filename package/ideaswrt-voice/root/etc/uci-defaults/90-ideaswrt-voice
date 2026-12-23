@@ -1,0 +1,6 @@
+#!/bin/sh
+# Show the Phone page: this package is only in builds of boards with a TEL port.
+uci -q get ideaswrt.board >/dev/null || uci set ideaswrt.board=board
+uci set ideaswrt.board.voice='1'
+uci commit ideaswrt
+exit 0

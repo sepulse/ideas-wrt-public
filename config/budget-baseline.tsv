@@ -101,7 +101,7 @@ libudebug	4281
 libustream-mbedtls20201210	5452
 logd	12337
 luci	947
-luci-app-alphawrt	31609
+luci-app-ideaswrt	31609
 luci-app-firewall	18919
 luci-app-omci	9621
 luci-app-package-manager	11344
@@ -115,7 +115,7 @@ luci-mod-system	23755
 luci-proto-ipv6	4433
 luci-proto-ppp	3466
 luci-proto-wireguard	12377
-luci-theme-alphawrt	28186
+luci-theme-ideaswrt	28186
 luci-theme-bootstrap	20826
 mtd	10583
 nand-utils	51068

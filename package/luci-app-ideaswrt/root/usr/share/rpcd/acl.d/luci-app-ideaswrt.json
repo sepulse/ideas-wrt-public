@@ -1,0 +1,78 @@
+{
+	"luci-app-ideaswrt": {
+		"description": "Grant access to the IDEAS WRT Advanced pages (Fibre diagnostics, CPU and memory) and backend calls",
+		"read": {
+			"ubus": {
+				"ideaswrt": [
+					"banks",
+					"wan_mode",
+					"presets",
+					"stock_identity",
+					"stock_wan",
+					"pon_info",
+					"line",
+					"cpu"
+				],
+				"iwinfo": [
+					"assoclist",
+					"info"
+				],
+				"luci-rpc": [
+					"getDHCPLeases",
+					"getNetworkDevices",
+					"getWirelessDevices",
+					"getBoardJSON",
+					"getHostHints"
+				],
+				"network": [
+					"get_proto_handlers"
+				],
+				"network.interface": [
+					"dump",
+					"status"
+				],
+				"ideaswrt.fibre": [
+					"status"
+				],
+				"system": [
+					"board",
+					"info"
+				]
+			},
+			"uci": [
+				"ideaswrt",
+				"dhcp",
+				"dnsproxy",
+				"firewall",
+				"network",
+				"omci",
+				"xpon",
+				"system",
+				"wireless"
+			]
+		},
+		"write": {
+			"ubus": {
+				"luci": [
+					"setPassword"
+				],
+				"system": [
+					"reboot"
+				],
+				"ideaswrt": [
+					"set_bank",
+					"set_wan_mode",
+					"set_identity"
+				]
+			},
+			"uci": [
+				"ideaswrt",
+				"firewall",
+				"network",
+				"omci",
+				"system",
+				"wireless"
+			]
+		}
+	}
+}

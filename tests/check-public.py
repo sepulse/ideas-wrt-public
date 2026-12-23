@@ -8,13 +8,13 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 package = root / "package"
-ui = package / "alphawrt-ui/root/www/alphawrt"
+ui = package / "ideaswrt-ui/root/www/ideaswrt"
 config = (root / "config/gn630v.config").read_text()
 assert "CONFIG_PACKAGE_school-config" not in config
 assert not (package / "school-config").exists()
 assert re.search(r'CONFIG_VERSION_NUMBER="[0-9]+[.][0-9]+[.][0-9]+-public(-rc[0-9]+)?"', config)
 # Internet tags only. Zero indicates an untagged Ethernet handoff.
-profiles = json.loads((package / 'luci-app-alphawrt/root/usr/share/alphawrt/isp.json').read_text('utf8'))
+profiles = json.loads((package / 'luci-app-ideaswrt/root/usr/share/ideaswrt/isp.json').read_text('utf8'))
 by_id = {p['id']: p for p in profiles}
 assert len(by_id) == len(profiles)
 for proto, vlans in {

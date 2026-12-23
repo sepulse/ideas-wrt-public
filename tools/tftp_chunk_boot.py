@@ -7,7 +7,7 @@ The vendor U-Boot's TFTP stalls on large files, so each chunk is its own
 
 Usage: python3 tools/tftp_chunk_boot.py CHUNKDIR [--port DEV] [--addr 0x8a000000] [--start N] [--no-boot | --boot-only | --raw]
 --raw loads any file (e.g. a partition dump) and checks it with U-Boot `crc32`; it never boots or writes.
-Serve the chunks with tools/tftpd.py. Serial port: $ALPHAWRT_SERIAL (default /dev/ttyUSB0).
+Serve the chunks with tools/tftpd.py. Serial port: $IDEASWRT_SERIAL (default /dev/ttyUSB0).
 Writes nothing to flash. After bootm it keeps logging the console to stock/openwrt-boot.log.
 """
 import os, re, select, sys, termios, time, zlib
@@ -15,7 +15,7 @@ import os, re, select, sys, termios, time, zlib
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 CHUNKS = args[0]
-PORT = opt("--port", os.environ.get("ALPHAWRT_SERIAL", "/dev/ttyUSB0"))
+PORT = opt("--port", os.environ.get("IDEASWRT_SERIAL", "/dev/ttyUSB0"))
 BASE = int(opt("--addr", "0x8a000000"), 16)
 CHUNK = 0x8000
 PROMPT = b"ECNT>"

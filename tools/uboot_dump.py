@@ -7,7 +7,7 @@ Power-cycle the board after starting. Leaves the board at the U-Boot prompt.
 import os, select, sys, termios, time
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-PORT = ARGS[0] if ARGS else os.environ.get("ALPHAWRT_SERIAL", "/dev/ttyUSB0")
+PORT = ARGS[0] if ARGS else os.environ.get("IDEASWRT_SERIAL", "/dev/ttyUSB0")
 OUT = ARGS[1] if len(ARGS) > 1 else os.path.join(os.path.dirname(__file__), "..", "stock")
 # Read-only commands only. Output file name -> command.
 CMDS = {"uboot-help.txt": "help", "uboot-printenv.txt": "printenv", "uboot-flash-info.txt": "flash info"}

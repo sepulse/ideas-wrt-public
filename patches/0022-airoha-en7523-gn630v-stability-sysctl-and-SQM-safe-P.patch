@@ -11,16 +11,16 @@ panic_on_oops=1 so a kernel Oops reboots cleanly instead of wedging).
 Move GN630V PPE hardware flowtable loading from an unconditional
 ruleset-post .nft file to an fw4 script include so disabling
 flow_offloading or enabling SQM/CAKE automatically removes table inet
-alphawrt_hw instead of silently bypassing traffic shaping.
+ideaswrt_hw instead of silently bypassing traffic shaping.
 ---
  .../etc/sysctl.d/35-gn630v-stability.conf     | 14 ++++++++
- .../etc/uci-defaults/96_alphawrt_offload      | 14 +++++---
- .../usr/libexec/alphawrt/gn630v-hw-offload    | 36 +++++++++++++++++++
- .../usr/share/alphawrt/gn630v-hw-offload.fw4  |  4 +++
+ .../etc/uci-defaults/96_ideaswrt_offload      | 14 +++++---
+ .../usr/libexec/ideaswrt/gn630v-hw-offload    | 36 +++++++++++++++++++
+ .../usr/share/ideaswrt/gn630v-hw-offload.fw4  |  4 +++
  4 files changed, 63 insertions(+), 5 deletions(-)
  create mode 100644 target/linux/airoha/en7523/base-files/etc/sysctl.d/35-gn630v-stability.conf
- create mode 100755 target/linux/airoha/en7523/base-files/usr/libexec/alphawrt/gn630v-hw-offload
- create mode 100644 target/linux/airoha/en7523/base-files/usr/share/alphawrt/gn630v-hw-offload.fw4
+ create mode 100755 target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload
+ create mode 100644 target/linux/airoha/en7523/base-files/usr/share/ideaswrt/gn630v-hw-offload.fw4
 
 diff --git a/target/linux/airoha/en7523/base-files/etc/sysctl.d/35-gn630v-stability.conf b/target/linux/airoha/en7523/base-files/etc/sysctl.d/35-gn630v-stability.conf
 new file mode 100644
@@ -30,7 +30,7 @@ index 0000000..444bfe8
 @@ -0,0 +1,14 @@
 +# IDEAS WRT stability defaults for Skyworth GN630V (EN7523, 512 MB RAM).
 +# Raise conntrack from OpenWrt's 16384 default (sized for 64 MB routers) so
-+# busy dual-stack homes and alphawrt-synproxy's 24h established timeout never
++# busy dual-stack homes and ideaswrt-synproxy's 24h established timeout never
 +# exhaust the table. Reclaim closed TCP/idle UDP slots faster, probe PMTU for
 +# PPPoE (MTU 1492), and reboot automatically on a kernel Oops instead of wedging.
 +net.netfilter.nf_conntrack_max=65536
@@ -42,10 +42,10 @@ index 0000000..444bfe8
 +net.ipv4.tcp_mtu_probing=1
 +kernel.panic_on_oops=1
 +kernel.panic=5
-diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload
+diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload
 index 9941fbe..5495069 100755
---- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload
-+++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload
+--- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload
++++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload
 @@ -5,14 +5,18 @@
  # 1 Gbps TIME line, 2026-10-25). TCP and UDP, IPv4 and IPv6, go to the PPE
  # hardware through their own flowtable in their own table (GN630V: about
@@ -53,31 +53,31 @@ index 9941fbe..5495069 100755
 -# software-only. The old copy inside table inet fw4 broke the
 -# firewall on a bare pon0 WAN (issues/0001), so it is removed here.
 +# software-only. Loaded via an fw4 script include so disabling
-+# flow_offloading or enabling SQM/CAKE cleanly removes table inet alphawrt_hw.
++# flow_offloading or enabling SQM/CAKE cleanly removes table inet ideaswrt_hw.
  
  . /lib/functions.sh
--rm -f /etc/nftables.d/20-alphawrt-hw-offload.nft
-+rm -f /etc/nftables.d/20-alphawrt-hw-offload.nft /usr/share/nftables.d/ruleset-post/20-alphawrt-hw-offload.nft
+-rm -f /etc/nftables.d/20-ideaswrt-hw-offload.nft
++rm -f /etc/nftables.d/20-ideaswrt-hw-offload.nft /usr/share/nftables.d/ruleset-post/20-ideaswrt-hw-offload.nft
  [ "$(board_name)" = "skyworth,gn630v" ] && {
 -	mkdir -p /usr/share/nftables.d/ruleset-post
--	cp /usr/share/alphawrt/gn630v-hw-offload.nft /usr/share/nftables.d/ruleset-post/20-alphawrt-hw-offload.nft
-+	uci -q get firewall.alphawrt_hw_offload >/dev/null || {
-+		uci set firewall.alphawrt_hw_offload=include
-+		uci set firewall.alphawrt_hw_offload.type=script
-+		uci set firewall.alphawrt_hw_offload.path=/usr/share/alphawrt/gn630v-hw-offload.fw4
-+		uci set firewall.alphawrt_hw_offload.fw4_compatible=1
+-	cp /usr/share/ideaswrt/gn630v-hw-offload.nft /usr/share/nftables.d/ruleset-post/20-ideaswrt-hw-offload.nft
++	uci -q get firewall.ideaswrt_hw_offload >/dev/null || {
++		uci set firewall.ideaswrt_hw_offload=include
++		uci set firewall.ideaswrt_hw_offload.type=script
++		uci set firewall.ideaswrt_hw_offload.path=/usr/share/ideaswrt/gn630v-hw-offload.fw4
++		uci set firewall.ideaswrt_hw_offload.fw4_compatible=1
 +	}
  }
  
  uci -q batch <<UCI
-diff --git a/target/linux/airoha/en7523/base-files/usr/libexec/alphawrt/gn630v-hw-offload b/target/linux/airoha/en7523/base-files/usr/libexec/alphawrt/gn630v-hw-offload
+diff --git a/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload b/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload
 new file mode 100755
 index 0000000..bd4cf78
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/usr/libexec/alphawrt/gn630v-hw-offload
++++ b/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload
 @@ -0,0 +1,36 @@
 +#!/bin/sh
-+# Manage table inet alphawrt_hw (EN7523 PPE hardware offload for GN630V).
++# Manage table inet ideaswrt_hw (EN7523 PPE hardware offload for GN630V).
 +# Respects firewall.@defaults[0].flow_offloading and disables PPE hardware
 +# offload automatically when any SQM/CAKE queue is enabled so traffic
 +# shaping is never silently bypassed.
@@ -103,25 +103,25 @@ index 0000000..bd4cf78
 +fi
 +
 +if [ -n "$disable_reason" ]; then
-+	if nft list table inet alphawrt_hw >/dev/null 2>&1; then
-+		nft delete table inet alphawrt_hw 2>/dev/null
-+		logger -t alphawrt-offload "GN630V PPE hardware flowtable disabled ($disable_reason)"
++	if nft list table inet ideaswrt_hw >/dev/null 2>&1; then
++		nft delete table inet ideaswrt_hw 2>/dev/null
++		logger -t ideaswrt-offload "GN630V PPE hardware flowtable disabled ($disable_reason)"
 +	fi
 +	exit 0
 +fi
 +
-+[ -f /usr/share/alphawrt/gn630v-hw-offload.nft ] &&
-+	nft -f /usr/share/alphawrt/gn630v-hw-offload.nft
-diff --git a/target/linux/airoha/en7523/base-files/usr/share/alphawrt/gn630v-hw-offload.fw4 b/target/linux/airoha/en7523/base-files/usr/share/alphawrt/gn630v-hw-offload.fw4
++[ -f /usr/share/ideaswrt/gn630v-hw-offload.nft ] &&
++	nft -f /usr/share/ideaswrt/gn630v-hw-offload.nft
+diff --git a/target/linux/airoha/en7523/base-files/usr/share/ideaswrt/gn630v-hw-offload.fw4 b/target/linux/airoha/en7523/base-files/usr/share/ideaswrt/gn630v-hw-offload.fw4
 new file mode 100644
 index 0000000..febe8ea
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/usr/share/alphawrt/gn630v-hw-offload.fw4
++++ b/target/linux/airoha/en7523/base-files/usr/share/ideaswrt/gn630v-hw-offload.fw4
 @@ -0,0 +1,4 @@
 +# fw4 sources this after every start and reload (firewall include
-+# 'alphawrt_hw_offload'). Run the helper in its own process away from
++# 'ideaswrt_hw_offload'). Run the helper in its own process away from
 +# fw4's config() guard for sourced includes.
-+exec /usr/libexec/alphawrt/gn630v-hw-offload
++exec /usr/libexec/ideaswrt/gn630v-hw-offload
 -- 
 2.55.0.windows.5
 

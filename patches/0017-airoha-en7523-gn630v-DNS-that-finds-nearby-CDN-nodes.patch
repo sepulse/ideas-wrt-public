@@ -12,16 +12,16 @@ back as a node with 436 ms RTT instead of 42 ms (issue #11).
 
 With IPv6 off on the internet side, have dnsmasq drop AAAA answers.
 ---
- .../etc/uci-defaults/95_alphawrt_dns          | 38 +++++++++++++++----
+ .../etc/uci-defaults/95_ideaswrt_dns          | 38 +++++++++++++++----
  1 file changed, 31 insertions(+), 7 deletions(-)
 
-diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
+diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
 index f43b426..70d0e0b 100755
---- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
-+++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_alphawrt_dns
+--- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
++++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
 @@ -1,9 +1,19 @@
  #!/bin/sh
- # AlphaWRT: encrypted DNS by default. dnsmasq still serves the LAN, but
+ # IDEAS WRT: encrypted DNS by default. dnsmasq still serves the LAN, but
 -# forwards everything to dnsproxy (127.0.0.1#5353), which asks the upstreams
 -# over DNS-over-QUIC and DNS-over-HTTPS (HTTP/3 when the server offers it),
 -# with DNS-over-TLS as the fallback. The plain bootstrap servers only resolve

@@ -19,7 +19,7 @@ index 81cff04..752c34d 100644
 +++ b/target/linux/airoha/en7523/base-files/lib/upgrade/platform.sh
 @@ -74,10 +74,21 @@ platform_do_upgrade_mikrotik_nand() {
  # Skyworth GN630V: each flash bank holds HDR2 + FIT padded to 6 MiB, then
- # squashfs, then the UBI overlay. Helpers in /lib/upgrade/alphawrt.sh.
+ # squashfs, then the UBI overlay. Helpers in /lib/upgrade/ideaswrt.sh.
  gn630v_check_image() {
 +	local size fit_magic sq_magic
 +

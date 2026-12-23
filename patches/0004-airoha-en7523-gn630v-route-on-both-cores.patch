@@ -5,10 +5,10 @@ Subject: [PATCH] airoha: en7523: gn630v: route on both cores
 
 ---
  .../en7523/base-files/etc/init.d/gn630v-irq      | 14 ++++++++++++++
- .../etc/uci-defaults/96_alphawrt_offload         | 16 ++++++++++++++++
+ .../etc/uci-defaults/96_ideaswrt_offload         | 16 ++++++++++++++++
  2 files changed, 30 insertions(+)
  create mode 100755 target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq
- create mode 100755 target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload
+ create mode 100755 target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload
 
 diff --git a/target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq b/target/linux/airoha/en7523/base-files/etc/init.d/gn630v-irq
 new file mode 100755
@@ -30,14 +30,14 @@ index 0000000000..a4cbdbb808
 +	irq=$(awk '$NF == "airoha_eth.4" { sub(":", "", $1); print $1 }' /proc/interrupts)
 +	[ -n "$irq" ] && echo 2 > /proc/irq/$irq/smp_affinity
 +}
-diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload
+diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload
 new file mode 100755
 index 0000000000..f27c83b017
 --- /dev/null
-+++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_alphawrt_offload
++++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/96_ideaswrt_offload
 @@ -0,0 +1,16 @@
 +#!/bin/sh
-+# AlphaWRT: routing on both cores. Software flow offload lets established
++# IDEAS WRT: routing on both cores. Software flow offload lets established
 +# connections skip most of the firewall, and packet steering spreads the
 +# receive work over the two CPUs (about 2x download in combo mode on a
 +# 1 Gbps TIME line, 2026-10-25). The PPE hardware offload stays off until it

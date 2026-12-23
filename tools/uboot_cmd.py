@@ -12,7 +12,7 @@ if sys.argv[1:2] == ["--timeout"]:
     TIMEOUT = int(sys.argv[2])
     del sys.argv[1:3]
 
-PORT = os.environ.get("ALPHAWRT_SERIAL", "/dev/ttyUSB0")
+PORT = os.environ.get("IDEASWRT_SERIAL", "/dev/ttyUSB0")
 fd = os.open(PORT, os.O_RDWR | os.O_NOCTTY)
 a = termios.tcgetattr(fd)
 a[0] = a[1] = a[3] = 0

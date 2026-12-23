@@ -1,0 +1,20 @@
+#!/bin/sh
+# IDEAS WRT: flood protection for port forwards (SYN proxy), automatic by
+# default. fw4 runs it after every start and reload through an include.
+
+[ -f /etc/config/ideaswrt ] || touch /etc/config/ideaswrt
+uci -q get ideaswrt.synproxy >/dev/null || {
+	uci set ideaswrt.synproxy=synproxy
+	uci set ideaswrt.synproxy.mode=auto
+	uci commit ideaswrt
+}
+
+uci -q get firewall.ideaswrt_synproxy >/dev/null || {
+	uci set firewall.ideaswrt_synproxy=include
+	uci set firewall.ideaswrt_synproxy.type=script
+	uci set firewall.ideaswrt_synproxy.path=/usr/share/ideaswrt/synproxy.fw4
+	uci set firewall.ideaswrt_synproxy.fw4_compatible=1
+	uci commit firewall
+}
+
+exit 0

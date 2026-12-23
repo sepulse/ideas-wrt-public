@@ -1,11 +1,11 @@
 #!/bin/sh
-# Stock vs AlphaWRT capture, run on the wired test client (macOS or Linux).
-# See docs/STOCK-VS-ALPHAWRT.md.
+# Stock vs IDEAS WRT capture, run on the wired test client (macOS or Linux).
+# See docs/STOCK-VS-IDEASWRT.md.
 #   sh compare-test.sh stock                       # while stock runs
-#   BOX=root@192.168.1.1 sh compare-test.sh alphawrt
+#   BOX=root@192.168.1.1 sh compare-test.sh ideaswrt
 #   sh compare-test.sh report                      # side-by-side table
 # Each run: ping idle, 3 x 8-stream download, 3 x 8-stream upload, ping under
-# load. With BOX set (AlphaWRT only) it also reads the box over SSH: version,
+# load. With BOX set (IDEAS WRT only) it also reads the box over SSH: version,
 # PON state, light, line counters at start/end, CPU idle during a download.
 # Results go to ./results/: one folder of raw logs per run, and one line per
 # run in results.tsv. Nothing in them names the box, the line or your IP.

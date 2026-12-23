@@ -1,0 +1,15 @@
+#!/bin/sh
+# Register DNS Director as an fw4 script include and enable its init script
+# so firewall reloads and uci commits always reapply table inet ideaswrt_dnsdir.
+
+uci -q get firewall.ideaswrt_dnsdirector >/dev/null || {
+	uci set firewall.ideaswrt_dnsdirector=include
+	uci set firewall.ideaswrt_dnsdirector.type=script
+	uci set firewall.ideaswrt_dnsdirector.path=/usr/share/ideaswrt/dnsdirector.fw4
+	uci set firewall.ideaswrt_dnsdirector.fw4_compatible=1
+	uci commit firewall
+}
+
+/etc/init.d/ideaswrt-dnsdirector enable 2>/dev/null || true
+
+exit 0

@@ -1,0 +1,551 @@
+#!/bin/sh
+# Standalone Merlin-parity DNS Director backend for IDEAS WRT (no Pi-hole).
+# Manages:
+#   - table inet ideaswrt_dnsdir (prerouting Port 53 DNAT/redirect, LAN hairpin
+#     masquerade, forward priority filter - 10 DoT/DoQ 853 & IPv6 DNS anti-leak,
+#     and input IPv6 DNS anti-leak for IPv4-only filtered clients)
+#   - /tmp/dnsmasq.d/ideaswrt-dnsdirector.conf (Firefox canary, iCloud Private
+#     Relay, and well-known DoH endpoints when block_doh == 1)
+#
+# Usage: /usr/libexec/ideaswrt/dnsdirector {apply|stop|status}
+
+set -u
+
+NFT_TABLE="ideaswrt_dnsdir"
+UCI_BIN="${DNSDIR_UCI:-uci}"
+NFT_BIN="${DNSDIR_NFT:-nft}"
+LOGGER_BIN="${DNSDIR_LOGGER:-logger}"
+DNSMASQ_DIR="${DNSDIR_DNSMASQ_DIR:-/tmp/dnsmasq.d}"
+DNSMASQ_CONF_NAME="ideaswrt-dnsdirector.conf"
+DNSMASQ_CONF="$DNSMASQ_DIR/$DNSMASQ_CONF_NAME"
+DNSMASQ_INIT="${DNSDIR_DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
+DNSMASQ_CONF_GLOB="${DNSDIR_DNSMASQ_CONF_GLOB:-/var/etc/dnsmasq.conf.*}"
+
+# Canary, iCloud Private Relay, and well-known DoH hostnames (ported from ideaswrt-pihole)
+CANARY_HOSTS="use-application-dns.net"
+RELAY_HOSTS="mask.icloud.com mask-h2.icloud.com"
+DOH_HOSTS="dns.google dns.google.com
+cloudflare-dns.com mozilla.cloudflare-dns.com chrome.cloudflare-dns.com one.one.one.one
+dns.quad9.net dns9.quad9.net dns10.quad9.net
+doh.opendns.com doh.familyshield.opendns.com
+dns.adguard-dns.com dns.adguard.com unfiltered.adguard-dns.com family.adguard-dns.com
+doh.cleanbrowsing.org dns.nextdns.io doh.mullvad.net dns.mullvad.net"
+
+log_msg() {
+	"$LOGGER_BIN" -t ideaswrt-dnsdirector "$1" 2>/dev/null || true
+}
+
+uci_get() {
+	"$UCI_BIN" -q get "$1" 2>/dev/null || true
+}
+
+# Strict MAC validation and lowercase normalization (prevents shell/nft injection)
+normalize_mac() {
+	local raw="$1" mac
+	case "$raw" in
+		[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+			mac=$(printf '%s' "$raw" | tr 'A-F' 'a-f')
+			case "$mac" in
+				00:00:00:00:00:00|ff:ff:ff:ff:ff:ff) return 1 ;;
+			esac
+			printf '%s\n' "$mac"
+			return 0
+			;;
+		*)
+			return 1
+			;;
+	esac
+}
+
+# Strict unicast IPv4 validation (rejects 0.x, 127.x, >=224.x, leading zeros, non-digits)
+valid_ipv4() {
+	local ip="$1" o1 o2 o3 o4 oct IFS='.'
+	case "$ip" in
+		''|*[!0-9.]*|.*|*.|*..*) return 1 ;;
+	esac
+	set -- $ip
+	[ $# -eq 4 ] || return 1
+	o1="$1"; o2="$2"; o3="$3"; o4="$4"
+	for oct in "$o1" "$o2" "$o3" "$o4"; do
+		case "$oct" in
+			''|0[0-9]*|????*) return 1 ;;
+		esac
+		[ "$oct" -ge 0 ] && [ "$oct" -le 255 ] || return 1
+	done
+	[ "$o1" -ge 1 ] && [ "$o1" -le 223 ] && [ "$o1" -ne 127 ] || return 1
+	return 0
+}
+
+# Strict IPv4 subnet mask validation (allows 0..255 per octet)
+valid_netmask() {
+	local mask="$1" oct IFS='.'
+	case "$mask" in
+		''|*[!0-9.]*|.*|*.|*..*) return 1 ;;
+	esac
+	set -- $mask
+	[ $# -eq 4 ] || return 1
+	for oct in "$1" "$2" "$3" "$4"; do
+		case "$oct" in
+			''|0[0-9]*|????*) return 1 ;;
+		esac
+		[ "$oct" -ge 0 ] && [ "$oct" -le 255 ] || return 1
+	done
+	return 0
+}
+
+# Convert CIDR prefix (0..32) to dotted netmask without 32-bit shift overflow
+prefix_to_mask() {
+	local p="$1" i=0 rem bits oct out=""
+	case "$p" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	[ "$p" -ge 0 ] && [ "$p" -le 32 ] || return 1
+	rem="$p"
+	while [ "$i" -lt 4 ]; do
+		if [ "$rem" -ge 8 ]; then
+			oct=255
+			rem=$((rem - 8))
+		elif [ "$rem" -le 0 ]; then
+			oct=0
+		else
+			bits=$((8 - rem))
+			oct=$((256 - (1 << bits)))
+			rem=0
+		fi
+		out="${out:+$out.}$oct"
+		i=$((i + 1))
+	done
+	printf '%s\n' "$out"
+}
+
+# Octet-by-octet subnet membership test (safe on 32-bit and 64-bit sh)
+ipv4_in_subnet() {
+	local target="$1" net_ip="$2" net_mask="$3"
+	local t1 t2 t3 t4 l1 l2 l3 l4 m1 m2 m3 m4 IFS='.'
+	valid_ipv4 "$target" || return 1
+	valid_ipv4 "$net_ip" || return 1
+	valid_netmask "$net_mask" || return 1
+	set -- $target;   t1=$1; t2=$2; t3=$3; t4=$4
+	set -- $net_ip;   l1=$1; l2=$2; l3=$3; l4=$4
+	set -- $net_mask; m1=$1; m2=$2; m3=$3; m4=$4
+	[ $((t1 & m1)) -eq $((l1 & m1)) ] &&
+	[ $((t2 & m2)) -eq $((l2 & m2)) ] &&
+	[ $((t3 & m3)) -eq $((l3 & m3)) ] &&
+	[ $((t4 & m4)) -eq $((l4 & m4)) ]
+}
+
+# Determine if target IPv4 falls inside a UCI network interface subnet (lan/guest)
+target_iface_if_local() {
+	local target="$1" iface="$2" dev="$3"
+	local raw first ip mask prefix
+	raw=$(uci_get "network.$iface.ipaddr")
+	[ -n "$raw" ] || return 1
+	for first in $raw; do
+		case "$first" in
+			*/*)
+				ip="${first%/*}"
+				prefix="${first#*/}"
+				mask=$(prefix_to_mask "$prefix") || continue
+				;;
+			*)
+				ip="$first"
+				mask=$(uci_get "network.$iface.netmask")
+				;;
+		esac
+		if ipv4_in_subnet "$target" "$ip" "$mask"; then
+			printf '%s\n' "$dev"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Detect AP or pure bridge mode (matches ideaswrt-ui routerMode() + ontbridge)
+is_ap_or_bridge() {
+	local smode wan_dis wan_sec lan_proto dhcp_ign
+	smode=$(uci_get ideaswrt.setup.mode)
+	case "$smode" in
+		ap) return 0 ;;
+		bridge)
+			wan_dis=$(uci_get network.wan.disabled)
+			wan_sec=$(uci_get network.wan)
+			[ "$wan_dis" = "1" ] && return 0
+			[ -z "$wan_sec" ] && return 0
+			;;
+	esac
+	lan_proto=$(uci_get network.lan.proto)
+	dhcp_ign=$(uci_get dhcp.lan.ignore)
+	if [ "$lan_proto" = "dhcp" ] && [ "$dhcp_ign" = "1" ]; then
+		return 0
+	fi
+	return 1
+}
+
+# Resolve a mode name to: no_redir | router | ipv4:<ip>
+resolve_mode() {
+	local m="$1" ip=""
+	case "$m" in
+		no_redir)               printf '%s\n' "no_redir"; return 0 ;;
+		router)                 printf '%s\n' "router"; return 0 ;;
+		adguard)                ip="94.140.14.14" ;;
+		adguard_family)         ip="94.140.14.15" ;;
+		quad9)                  ip="9.9.9.9" ;;
+		cloudflare)             ip="1.1.1.1" ;;
+		cloudflare_malware)     ip="1.1.1.2" ;;
+		cloudflare_family)      ip="1.1.1.3" ;;
+		opendns)                ip="208.67.222.222" ;;
+		opendns_family)         ip="208.67.222.123" ;;
+		cleanbrowsing_security) ip="185.228.168.9" ;;
+		cleanbrowsing_family)   ip="185.228.168.168" ;;
+		custom1)                ip="$CUSTOM1" ;;
+		custom2)                ip="$CUSTOM2" ;;
+		custom3)                ip="$CUSTOM3" ;;
+		*)                      return 1 ;;
+	esac
+	if valid_ipv4 "$ip"; then
+		printf 'ipv4:%s\n' "$ip"
+		return 0
+	fi
+	return 1
+}
+
+# Format comma-separated MACs into an nftables ether saddr expression
+nft_mac_match() {
+	local list="$1"
+	case "$list" in
+		*,*) printf 'ether saddr { %s }' "$list" ;;
+		*)   printf 'ether saddr %s' "$list" ;;
+	esac
+}
+
+# Check if a whitespace-delimited token already exists in a list
+list_has() {
+	case " $1 " in
+		*" $2 "*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
+
+flush_nft() {
+	{
+		printf 'table inet %s\n' "$NFT_TABLE"
+		printf 'delete table inet %s\n' "$NFT_TABLE"
+	} | "$NFT_BIN" -f - 2>/dev/null || true
+}
+
+# Discover dnsmasq conf-dir paths (always includes $DNSMASQ_DIR plus any active
+# OpenWrt per-instance /tmp/dnsmasq.<cfg>.d from /var/etc/dnsmasq.conf.*)
+list_dnsmasq_confdirs() {
+	local dirs="$DNSMASQ_DIR" f d
+	for f in $DNSMASQ_CONF_GLOB; do
+		[ -r "$f" ] || continue
+		while IFS= read -r d; do
+			[ -n "$d" ] || continue
+			list_has "$dirs" "$d" || dirs="$dirs $d"
+		done <<EOF
+$(sed -n 's/^conf-dir=\([^,]*\).*/\1/p' "$f" 2>/dev/null)
+EOF
+	done
+	printf '%s\n' "$dirs"
+}
+
+render_doh_conf() {
+	local d
+	printf '# Managed by IDEAS WRT DNS Director (block_doh=1)\n'
+	for d in $CANARY_HOSTS $RELAY_HOSTS $DOH_HOSTS; do
+		printf 'address=/%s/\n' "$d"
+	done
+}
+
+reload_dnsmasq() {
+	if [ -x "$DNSMASQ_INIT" ]; then
+		"$DNSMASQ_INIT" restart >/dev/null 2>&1 || "$DNSMASQ_INIT" reload >/dev/null 2>&1 || true
+	fi
+}
+
+sync_doh_block() {
+	local want="$1" dirs d target tmp changed=0
+	dirs=$(list_dnsmasq_confdirs)
+	if [ "$want" = "1" ]; then
+		tmp="/tmp/.${DNSMASQ_CONF_NAME}.$$"
+		render_doh_conf > "$tmp"
+		for d in $dirs; do
+			mkdir -p "$d" 2>/dev/null || continue
+			target="$d/$DNSMASQ_CONF_NAME"
+			if [ ! -f "$target" ] || ! cmp -s "$tmp" "$target"; then
+				cp "$tmp" "$target" && changed=1
+			fi
+		done
+		rm -f "$tmp"
+	else
+		for d in $dirs; do
+			target="$d/$DNSMASQ_CONF_NAME"
+			if [ -f "$target" ]; then
+				rm -f "$target"
+				changed=1
+			fi
+		done
+	fi
+	[ "$changed" = "1" ] && reload_dnsmasq
+	return 0
+}
+
+load_globals() {
+	ENABLED=$(uci_get dnsdirector.global.enabled)
+	GLOBAL_MODE=$(uci_get dnsdirector.global.mode)
+	STRICT_DOT=$(uci_get dnsdirector.global.strict_dot)
+	BLOCK_DOH=$(uci_get dnsdirector.global.block_doh)
+	CUSTOM1=$(uci_get dnsdirector.global.custom1)
+	CUSTOM2=$(uci_get dnsdirector.global.custom2)
+	CUSTOM3=$(uci_get dnsdirector.global.custom3)
+	[ -n "$ENABLED" ] || ENABLED=0
+	[ -n "$GLOBAL_MODE" ] || GLOBAL_MODE=router
+	[ -n "$STRICT_DOT" ] || STRICT_DOT=0
+	[ -n "$BLOCK_DOH" ] || BLOCK_DOH=0
+}
+
+do_stop() {
+	flush_nft
+	sync_doh_block 0
+}
+
+do_apply() {
+	local sec raw_mac mac cmode cen resolved ip
+	local seen_macs="" no_redir_macs="" router_macs="" v4only_macs="" exempt_in6_macs=""
+	local redir_rules="" hairpin_rules="" hairpin_seen="" local_dns_ips=""
+	local global_res="" global_v4_ip="" need_redir=0 need_fwd=0 need_in6=0
+	local local_dev=""
+
+	load_globals
+
+	if [ "$ENABLED" != "1" ] || is_ap_or_bridge; then
+		flush_nft
+		sync_doh_block 0
+		return 0
+	fi
+
+	# Sync dnsmasq DoH/canary/Private Relay NXDOMAIN rules
+	sync_doh_block "$BLOCK_DOH"
+
+	# Collect per-client MAC rules first (first-match-wins, deduplicated)
+	for sec in $("$UCI_BIN" -q show dnsdirector 2>/dev/null | sed -n 's/^dnsdirector\.\([^.=]*\)=client$/\1/p'); do
+		cen=$(uci_get "dnsdirector.$sec.enabled")
+		[ "$cen" = "0" ] && continue
+
+		raw_mac=$(uci_get "dnsdirector.$sec.mac")
+		mac=$(normalize_mac "$raw_mac") || {
+			log_msg "skipping client '$sec': invalid MAC '$raw_mac'"
+			continue
+		}
+		if list_has "$seen_macs" "$mac"; then
+			log_msg "skipping duplicate MAC '$mac' in section '$sec'"
+			continue
+		fi
+
+		cmode=$(uci_get "dnsdirector.$sec.mode")
+		resolved=$(resolve_mode "$cmode") || {
+			log_msg "skipping client '$sec' ($mac): unresolved mode '$cmode'"
+			continue
+		}
+		seen_macs="$seen_macs $mac"
+
+		case "$resolved" in
+			no_redir)
+				no_redir_macs="${no_redir_macs:+$no_redir_macs, }$mac"
+				exempt_in6_macs="${exempt_in6_macs:+$exempt_in6_macs, }$mac"
+				redir_rules="${redir_rules}		ether saddr ${mac} return
+"
+				need_redir=1
+				;;
+			router)
+				router_macs="${router_macs:+$router_macs, }$mac"
+				exempt_in6_macs="${exempt_in6_macs:+$exempt_in6_macs, }$mac"
+				redir_rules="${redir_rules}		ether saddr ${mac} fib daddr type local return
+		ether saddr ${mac} tcp dport 53 counter redirect to :53
+		ether saddr ${mac} udp dport 53 counter redirect to :53
+		ether saddr ${mac} return
+"
+				need_redir=1
+				;;
+			ipv4:*)
+				ip="${resolved#ipv4:}"
+				v4only_macs="${v4only_macs:+$v4only_macs, }$mac"
+				redir_rules="${redir_rules}		ether saddr ${mac} ip saddr != ${ip} tcp dport 53 counter dnat ip to ${ip}:53
+		ether saddr ${mac} ip saddr != ${ip} udp dport 53 counter dnat ip to ${ip}:53
+		ether saddr ${mac} return
+"
+				need_redir=1
+				need_fwd=1
+				need_in6=1
+				local_dev=$(target_iface_if_local "$ip" lan "br-lan") ||
+					local_dev=$(target_iface_if_local "$ip" guest "br-guest") ||
+					local_dev=""
+				if [ -n "$local_dev" ] && ! list_has "$hairpin_seen" "${local_dev}:${ip}"; then
+					hairpin_seen="$hairpin_seen ${local_dev}:${ip}"
+					hairpin_rules="${hairpin_rules}		oifname \"${local_dev}\" ip daddr ${ip} meta l4proto { tcp, udp } th dport 53 ct status dnat counter masquerade comment \"dnsdir hairpin\"
+"
+					list_has "$local_dns_ips" "$ip" || local_dns_ips="$local_dns_ips $ip"
+				fi
+				;;
+		esac
+	done
+
+	# Resolve global mode next
+	global_res=$(resolve_mode "$GLOBAL_MODE") || {
+		log_msg "global mode '$GLOBAL_MODE' unresolved (empty/invalid custom slot?); treating as no_redir"
+		global_res="no_redir"
+	}
+
+	case "$global_res" in
+		no_redir)
+			;;
+		router)
+			redir_rules="${redir_rules}		fib daddr type local return
+		tcp dport 53 counter redirect to :53
+		udp dport 53 counter redirect to :53
+"
+			need_redir=1
+			;;
+		ipv4:*)
+			global_v4_ip="${global_res#ipv4:}"
+			redir_rules="${redir_rules}		ip saddr != ${global_v4_ip} tcp dport 53 counter dnat ip to ${global_v4_ip}:53
+		ip saddr != ${global_v4_ip} udp dport 53 counter dnat ip to ${global_v4_ip}:53
+"
+			need_redir=1
+			need_fwd=1
+			need_in6=1
+			local_dev=$(target_iface_if_local "$global_v4_ip" lan "br-lan") ||
+				local_dev=$(target_iface_if_local "$global_v4_ip" guest "br-guest") ||
+				local_dev=""
+			if [ -n "$local_dev" ] && ! list_has "$hairpin_seen" "${local_dev}:${global_v4_ip}"; then
+				hairpin_seen="$hairpin_seen ${local_dev}:${global_v4_ip}"
+				hairpin_rules="${hairpin_rules}		oifname \"${local_dev}\" ip daddr ${global_v4_ip} meta l4proto { tcp, udp } th dport 53 ct status dnat counter masquerade comment \"dnsdir hairpin\"
+"
+				list_has "$local_dns_ips" "$global_v4_ip" || local_dns_ips="$local_dns_ips $global_v4_ip"
+			fi
+			;;
+	esac
+
+	[ "$STRICT_DOT" = "1" ] && need_fwd=1
+
+	if [ "$need_redir" = "0" ] && [ "$need_fwd" = "0" ] && [ "$need_in6" = "0" ]; then
+		flush_nft
+		return 0
+	fi
+
+	{
+		printf 'table inet %s\n' "$NFT_TABLE"
+		printf 'delete table inet %s\n' "$NFT_TABLE"
+		printf 'table inet %s {\n' "$NFT_TABLE"
+
+		if [ "$need_redir" = "1" ]; then
+			printf '\tchain prerouting {\n'
+			printf '\t\ttype nat hook prerouting priority dstnat; policy accept;\n'
+			printf '\t\tiifname { "br-lan", "br-guest" } meta l4proto { tcp, udp } th dport 53 jump dns_redir\n'
+			printf '\t}\n\n'
+			printf '\tchain dns_redir {\n'
+			printf '%s' "$redir_rules"
+			printf '\t}\n'
+		fi
+
+		if [ -n "$hairpin_rules" ]; then
+			printf '\n\tchain postrouting {\n'
+			printf '\t\ttype nat hook postrouting priority srcnat; policy accept;\n'
+			printf '%s' "$hairpin_rules"
+			printf '\t}\n'
+		fi
+
+		if [ "$need_fwd" = "1" ]; then
+			printf '\n\tchain forward {\n'
+			printf '\t\ttype filter hook forward priority filter - 10; policy accept;\n'
+			printf '\t\tiifname { "br-lan", "br-guest" } jump dns_fwd\n'
+			printf '\t}\n\n'
+			printf '\tchain dns_fwd {\n'
+			if [ -n "$no_redir_macs" ]; then
+				printf '\t\t%s return\n' "$(nft_mac_match "$no_redir_macs")"
+			fi
+			for ip in $local_dns_ips; do
+				printf '\t\tip saddr %s return\n' "$ip"
+			done
+			if [ "$STRICT_DOT" = "1" ]; then
+				printf '\t\ttcp dport 853 counter reject with tcp reset comment "dnsdir block DoT"\n'
+				printf '\t\tudp dport 853 counter reject comment "dnsdir block DoQ"\n'
+			fi
+			if [ -n "$v4only_macs" ] || [ -n "$global_v4_ip" ]; then
+				if [ -n "$router_macs" ]; then
+					printf '\t\t%s return\n' "$(nft_mac_match "$router_macs")"
+				fi
+				if [ -n "$v4only_macs" ]; then
+					printf '\t\t%s meta nfproto ipv6 tcp dport 53 counter reject with tcp reset comment "dnsdir v6 anti-leak"\n' "$(nft_mac_match "$v4only_macs")"
+					printf '\t\t%s meta nfproto ipv6 udp dport 53 counter reject comment "dnsdir v6 anti-leak"\n' "$(nft_mac_match "$v4only_macs")"
+				fi
+				if [ -n "$global_v4_ip" ]; then
+					printf '\t\tmeta nfproto ipv6 tcp dport 53 counter reject with tcp reset comment "dnsdir global v6 anti-leak"\n'
+					printf '\t\tmeta nfproto ipv6 udp dport 53 counter reject comment "dnsdir global v6 anti-leak"\n'
+				fi
+			fi
+			printf '\t}\n'
+		fi
+
+		if [ "$need_in6" = "1" ]; then
+			printf '\n\tchain input {\n'
+			printf '\t\ttype filter hook input priority filter - 10; policy accept;\n'
+			printf '\t\tiifname { "br-lan", "br-guest" } meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 jump dns_in6\n'
+			printf '\t}\n\n'
+			printf '\tchain dns_in6 {\n'
+			if [ -n "$exempt_in6_macs" ]; then
+				printf '\t\t%s return\n' "$(nft_mac_match "$exempt_in6_macs")"
+			fi
+			if [ -n "$v4only_macs" ]; then
+				printf '\t\t%s tcp dport 53 counter reject with tcp reset comment "dnsdir v6 router anti-leak"\n' "$(nft_mac_match "$v4only_macs")"
+				printf '\t\t%s udp dport 53 counter reject comment "dnsdir v6 router anti-leak"\n' "$(nft_mac_match "$v4only_macs")"
+			fi
+			if [ -n "$global_v4_ip" ]; then
+				printf '\t\ttcp dport 53 counter reject with tcp reset comment "dnsdir global v6 router anti-leak"\n'
+				printf '\t\tudp dport 53 counter reject comment "dnsdir global v6 router anti-leak"\n'
+			fi
+			printf '\t}\n'
+		fi
+
+		printf '}\n'
+	} | "$NFT_BIN" -f -
+}
+
+do_status() {
+	local mode_state="active" nft_state="inactive" doh_state="absent" client_count=0 sec
+	load_globals
+	if is_ap_or_bridge; then
+		mode_state="bypassed (ap/bridge)"
+	elif [ "$ENABLED" != "1" ]; then
+		mode_state="disabled"
+	fi
+	if "$NFT_BIN" list table inet "$NFT_TABLE" >/dev/null 2>&1; then
+		nft_state="active"
+	fi
+	[ -f "$DNSMASQ_CONF" ] && doh_state="present"
+	for sec in $("$UCI_BIN" -q show dnsdirector 2>/dev/null | sed -n 's/^dnsdirector\.\([^.=]*\)=client$/\1/p'); do
+		client_count=$((client_count + 1))
+	done
+	printf 'enabled: %s\n' "$ENABLED"
+	printf 'state: %s\n' "$mode_state"
+	printf 'mode: %s\n' "$GLOBAL_MODE"
+	printf 'strict_dot: %s\n' "$STRICT_DOT"
+	printf 'block_doh: %s\n' "$BLOCK_DOH"
+	printf 'custom1: %s\n' "$CUSTOM1"
+	printf 'custom2: %s\n' "$CUSTOM2"
+	printf 'custom3: %s\n' "$CUSTOM3"
+	printf 'client_rules: %s\n' "$client_count"
+	printf 'nft_table: %s\n' "$nft_state"
+	printf 'doh_conf: %s\n' "$doh_state"
+	[ "$mode_state" = "active" ]
+}
+
+case "${1:-apply}" in
+	apply)  do_apply ;;
+	stop)   do_stop ;;
+	status) do_status ;;
+	*)
+		printf 'Usage: %s {apply|stop|status}\n' "$0" >&2
+		exit 2
+		;;
+esac

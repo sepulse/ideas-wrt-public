@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Test alphawrt-synproxy's nftables table on a Linux host (as root, needs
+# Test ideaswrt-synproxy's nftables table on a Linux host (as root, needs
 # nft, ip, ss, curl, python3, hping3 and the nft_synproxy module):
 #
 #   cli 203.0.113.10 --w0-- rtr 203.0.113.1 | br-lan 192.168.1.1 --+-- srv 192.168.1.41
@@ -19,7 +19,7 @@
 # REQUIRE_SYNPROXY=1 (CI), which makes that a failure.
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-SYNPROXY="$HERE/package/alphawrt-synproxy/root/usr/libexec/alphawrt/synproxy"
+SYNPROXY="$HERE/package/ideaswrt-synproxy/root/usr/libexec/ideaswrt/synproxy"
 WWW=$(mktemp -d)
 FAILS=0 SKIPS=0
 
@@ -31,7 +31,7 @@ get() { # <ns> <url>: HTTP status code
 	X "$1" curl -s -m 8 -o /dev/null -w '%{http_code}' "$2"
 }
 cnt() { # <counter>: packets of a named counter in the synproxy table
-	X rtr nft list counter inet alphawrt_synproxy "$1" | sed -n 's/.*packets \([0-9]*\).*/\1/p'
+	X rtr nft list counter inet ideaswrt_synproxy "$1" | sed -n 's/.*packets \([0-9]*\).*/\1/p'
 }
 srv_syns() {
 	X srv nft list chain inet count input | sed -n 's/.*packets \([0-9]*\).*/\1/p'
@@ -39,7 +39,7 @@ srv_syns() {
 cookies() { # completed synproxy handshakes, all CPUs (hex columns)
 	X rtr sh -c 'n=0; for v in $(awk "NR > 1 { print \$4 }" /proc/net/stat/synproxy 2>/dev/null); do n=$((n + 0x$v)); done; echo $n'
 }
-flooded() { X rtr nft list set inet alphawrt_synproxy flood | grep -q 'elements'; }
+flooded() { X rtr nft list set inet ideaswrt_synproxy flood | grep -q 'elements'; }
 halfopen() { X srv ss -Htan state syn-recv | wc -l; }
 
 cleanup() {
@@ -176,7 +176,7 @@ diag() {
 	echo "invalid packets from wan dropped by the forward policy:" \
 		"$(X rtr nft list chain inet fw4 forward | sed -n 's/.*invalid counter packets \([0-9]*\).*/\1/p')"
 	echo "synproxy stats (hex, per CPU):"; X rtr cat /proc/net/stat/synproxy
-	X rtr nft list counters table inet alphawrt_synproxy
+	X rtr nft list counters table inet ideaswrt_synproxy
 	echo "rtr softnet_stat (processed dropped ...):"; X rtr cat /proc/net/softnet_stat
 	echo "conntrack for the client:"; X rtr cat /proc/net/nf_conntrack 2>/dev/null | grep 'src=203.0.113.10 ' | head -n 5
 	echo "server sockets:"; X srv ss -tni state established | head -n 10
@@ -240,7 +240,7 @@ else
 fi
 
 echo "== off"
-X rtr nft delete table inet alphawrt_synproxy
+X rtr nft delete table inet ideaswrt_synproxy
 [ "$(get cli http://203.0.113.1:443/health)" = 200 ] && ok "forwards work with the table gone" || no "forwards work with the table gone"
 
 echo

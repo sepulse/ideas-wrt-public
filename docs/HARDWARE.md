@@ -2,7 +2,7 @@
 
 Everything here was read from a GN630V over UART, from its own flash, and from the stock firmware. Unit-specific values (MAC, serials, passwords) are deliberately left out.
 
-> **Variant warning:** AlphaWRT images are built for the AX3000 GN630V only (the white one, 4x 1 Gbps LAN). Do not flash them on the 2.5G GN630V (the black one, with a 2.5 Gbps port); that variant has not been tested and may be incompatible. Check the full model/variant marking on the device label. The full specification table is in the [README](../README.md#hardware).
+> **Variant warning:** IDEAS WRT images are built for the AX3000 GN630V only (the white one, 4x 1 Gbps LAN). Do not flash them on the 2.5G GN630V (the black one, with a 2.5 Gbps port); that variant has not been tested and may be incompatible. Check the full model/variant marking on the device label. The full specification table is in the [README](../README.md#hardware).
 
 ## Board
 | | |
@@ -62,5 +62,5 @@ The FIT follows at 0x100. Stock puts kernel, FDT and squashfs rootfs inside it.
 - The mesh path `save_image_to_ubifs()` copies the customer version with `strncpy(dst, v, strlen(v) - 1)`, so an empty field underflows and crashes `cfg.svc`.
 - The target is the **inactive** bank: running A writes `tclinux_slave`, running B writes `tclinux`. It writes with the vendor `mtd`, sets the bootflag to the new bank and reboots.
 
-## AlphaWRT layout
+## IDEAS WRT layout
 Each bank: 6 MiB HDR2 + FIT (fdt@1, kernel@1, stub filesystem@1), then 16 MiB squashfs, then a 10 MiB UBI overlay (`rootfs_data`). The kernel's partition table lists bank A's three partitions as mtd2-4 and bank B's as mtd5-7, so U-Boot's own `root=` always names the right squashfs. Software only writes the bank it booted from.

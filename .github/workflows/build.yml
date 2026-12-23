@@ -48,11 +48,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sh package/alphawrt-ui/ui/build.sh --check
+      - run: sh package/ideaswrt-ui/ui/build.sh --check
       - run: sh tests/public-ota.sh
       - run: python3 tests/check-public.py
       - run: python3 tools/budget.py --selftest
-      - run: node package/alphawrt-ui/ui/check-line.mjs
+      - run: node package/ideaswrt-ui/ui/check-line.mjs
 
   lint:
     # fast syntax checks for JS, shell scripts, and Python helpers
@@ -66,7 +66,7 @@ jobs:
       - name: Check shell script syntax
         run: |
           sh -n build.sh
-          for f in tools/*.sh package/alphawrt-ui/ui/*.sh; do
+          for f in tools/*.sh package/ideaswrt-ui/ui/*.sh; do
             sh -n "$f"
           done
           while IFS= read -r -d '' f; do
@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: alphawrt
+          path: ideaswrt
 
       - name: Free disk space
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
@@ -102,7 +102,7 @@ jobs:
             python3-setuptools rsync swig unzip zlib1g-dev file wget llvm
 
       - name: Clone the EN7523 tree
-        run: git clone -q --filter=blob:none "$(sed -n 's/^TREE=//p' alphawrt/build.sh)" openwrt
+        run: git clone -q --filter=blob:none "$(sed -n 's/^TREE=//p' ideaswrt/build.sh)" openwrt
 
       # ccache's output is byte-identical to a plain build. Repro runs start
       # empty, so the comparison doesn't depend on an earlier run.
@@ -122,7 +122,7 @@ jobs:
 
       - name: Build
         run: |
-          sh ./alphawrt/build.sh openwrt
+          sh ./ideaswrt/build.sh openwrt
           git -C openwrt log -1 --format='SOURCE_DATE_EPOCH %ct (%cd)'
 
       - name: Checksums

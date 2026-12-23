@@ -1,0 +1,12 @@
+#!/bin/sh
+# The Devices page's Block switch: an fw4 include that cuts the listed MACs
+# off the Internet (/usr/libexec/ideaswrt-ui/block). The page adds the
+# section too if it's missing.
+uci -q get firewall.ideaswrt_block >/dev/null || {
+	uci set firewall.ideaswrt_block=include
+	uci set firewall.ideaswrt_block.type=script
+	uci set firewall.ideaswrt_block.path=/usr/libexec/ideaswrt-ui/block
+	uci set firewall.ideaswrt_block.fw4_compatible=1
+	uci commit firewall
+}
+exit 0

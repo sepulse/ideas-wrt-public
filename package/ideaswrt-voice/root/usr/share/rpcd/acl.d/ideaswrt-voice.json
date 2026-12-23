@@ -1,0 +1,17 @@
+{
+	"ideaswrt-voice": {
+		"description": "Phone line on the TEL port (Simple UI Phone page)",
+		"read": {
+			"ubus": {
+				"ideaswrt-voice": [ "status" ]
+			},
+			"uci": [ "voice" ]
+		},
+		"write": {
+			"ubus": {
+				"ideaswrt-voice": [ "ring" ]
+			},
+			"uci": [ "voice" ]
+		}
+	}
+}

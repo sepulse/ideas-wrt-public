@@ -13,7 +13,7 @@ flows and write an L2B entry in the 16-word layout the stock hw_nat
 uses on EN7523: ingress MAC pair, VLAN and port as the key, the L2
 flow's output (port, GEM or DSA tag, T-CONT, VLAN) as the action.
 
-Ported from AlphaWRT 0.5 (patches 0022/0023), where it bridged PPPoE
+Ported from IDEAS WRT 0.5 (patches 0022/0023), where it bridged PPPoE
 over GPON at 770/445 Mbit/s with the CPU idle. Only active with bit 4
 (16) of en7523_offload set.
 ---

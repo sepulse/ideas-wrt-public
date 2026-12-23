@@ -1,0 +1,515 @@
+#!/bin/sh
+# Fibre line monitor for the IDEAS WRT diagnostics pages and the PON and
+# Internet LEDs. Every 2 s it sets the LEDs and notes changes worth an
+# event (registration state, PLOAM and OMCI news from the xpon driver,
+# light, line errors, Internet up/down); every 60 s it adds one history
+# line and checks the bit error rate against the OLT's SD/SF thresholds.
+# History stays in RAM under /tmp/ideaswrt. Events are also kept on
+# flash (a few a day; line errors at most one per 15 min), so after a
+# reboot or a power cut the Fibre page still shows what led up to it.
+#
+# LEDs, as the stock firmware does them:
+#   PON       on while the fibre has light in GPON modes; off with no light,
+#             O7, or in AP / Ethernet router / unconfigured modes
+#   LOS (red) blinking ONLY in active GPON fibre modes (combo/bridge/halfbridge)
+#             when optical signal is lost or OLT disables the box (O7); off in
+#             AP mode, Ethernet WAN router mode, and unconfigured desk boot
+#   Internet  in GPON combo/halfbridge: blinking on WAN traffic (off in bridge);
+#             in Ethernet router mode: solid on when WAN is up, off when down;
+#             in AP mode: solid on when br-lan has carrier + IPv4, off unplugged
+#
+# history: ts state rx_nw tx_nw bias_ua temp_mc hec1 hec2 hecu crc bip lof
+#          fec_cw fec_ucw ping_ms loss_pct rx_frames   (1440 lines = 24 h)
+# thresholds: sf sd rx_low rx_high (BER 10^-x; dBm x 10), from the ANI-G
+
+D=/tmp/ideaswrt
+HIST=$D/line.hist
+TRAF=$D/traf.hist
+EVENTS=$D/events.log
+KEEP=/etc/ideaswrt/events.log
+THR=$D/thresholds
+UCI_BIN="${LINEMON_UCI:-uci}"
+IP_BIN="${LINEMON_IP:-ip}"
+IFSTATUS_BIN="${LINEMON_IFSTATUS:-ifstatus}"
+JSONFILTER_BIN="${LINEMON_JSONFILTER:-jsonfilter}"
+LED_DIR="${LINEMON_LED_DIR:-/sys/class/leds}"
+NET_DIR="${LINEMON_NET_DIR:-/sys/class/net}"
+# xpon-agent on builds from upstream airoha, omci-agent on the others
+if [ -f /usr/share/rpcd/ucode/xpon.agent ]; then
+	AG=xpon.agent MIBGET=omci_mib_get
+else
+	AG=omci.agent MIBGET=mib_get
+fi
+
+# Classify the active operating mode:
+#   ap         Access Point (explicit setup.mode=ap or DHCP LAN w/ dhcp.lan.ignore=1)
+#   router     Ethernet WAN router (setup.mode=router)
+#   combo      GPON fibre router (setup.mode=combo or completed setup with pon0* WAN)
+#   bridge     GPON ONT bridge (setup.mode=bridge or network.ontbridge present)
+#   halfbridge GPON half-bridge (setup.mode=halfbridge)
+#   none       Fresh/unconfigured boot without active GPON config
+detect_mode() {
+	local smode lan_proto dhcp_ign wdev
+	smode=$("$UCI_BIN" -q get ideaswrt.setup.mode 2>/dev/null)
+	if [ "$smode" = ap ]; then
+		echo ap; return
+	fi
+	lan_proto=$("$UCI_BIN" -q get network.lan.proto 2>/dev/null)
+	dhcp_ign=$("$UCI_BIN" -q get dhcp.lan.ignore 2>/dev/null)
+	if [ "$lan_proto" = dhcp ] && [ "$dhcp_ign" = 1 ]; then
+		echo ap; return
+	fi
+	case "$smode" in
+	router|combo|bridge|halfbridge)
+		echo "$smode"; return
+		;;
+	esac
+	if "$UCI_BIN" -q get network.ontbridge >/dev/null 2>&1; then
+		echo bridge; return
+	fi
+	if [ "$("$UCI_BIN" -q get ideaswrt.setup.done 2>/dev/null)" = 1 ]; then
+		wdev=$("$UCI_BIN" -q get network.wan.device 2>/dev/null)
+		case "$wdev" in
+		pon0*) echo combo; return ;;
+		esac
+	fi
+	echo none
+}
+
+is_gpon_mode() {
+	case "$1" in
+	combo|bridge|halfbridge) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+# In AP mode, the Internet LED reflects uplink reachability:
+# - Requires a wired Ethernet link on lan1..lan4 (falling back to br-lan/carrier
+#   when no DSA lan ports exist), because active Wi-Fi APs keep br-lan/carrier=1
+#   even when the Ethernet uplink cable is unplugged.
+# - In AP DHCP mode, requires netifd `ifstatus lan` up with a real leased IPv4
+#   (ignoring static fallback `lan_mgmt` 192.168.50.254).
+# - In AP Static mode, requires a global IPv4 on br-lan other than `lan_mgmt`.
+ap_wired_up() {
+	local p found=0
+	for p in "$NET_DIR"/lan[1-4]; do
+		[ -d "$p" ] || continue
+		found=1
+		[ "$(cat "$p/carrier" 2>/dev/null)" = 1 ] && return 0
+	done
+	[ "$found" = 1 ] && return 1
+	[ "$(cat "$NET_DIR/br-lan/carrier" 2>/dev/null)" = 1 ]
+}
+
+ap_link_up() {
+	local lan_proto mgmt_ip st up ip4
+	ap_wired_up || return 1
+	lan_proto=$("$UCI_BIN" -q get network.lan.proto 2>/dev/null)
+	mgmt_ip=$("$UCI_BIN" -q get network.lan_mgmt.ipaddr 2>/dev/null)
+	mgmt_ip="${mgmt_ip%%/*}"
+	if [ "$lan_proto" = dhcp ]; then
+		st=$("$IFSTATUS_BIN" lan 2>/dev/null)
+		up=$(printf '%s' "$st" | "$JSONFILTER_BIN" -q -e '@.up' 2>/dev/null)
+		ip4=$(printf '%s' "$st" | "$JSONFILTER_BIN" -q -e '@["ipv4-address"][0].address' 2>/dev/null)
+		[ "$up" = true ] && [ -n "$ip4" ] && [ "$ip4" != "$mgmt_ip" ]
+		return $?
+	fi
+	"$IP_BIN" -4 addr show dev br-lan scope global 2>/dev/null | awk -v mgmt="$mgmt_ip" '
+		/inet / {
+			sub(/\/.*/, "", $2)
+			if ($2 != "" && $2 != mgmt) { ok = 1; exit }
+		}
+		END { exit(ok ? 0 : 1) }
+	'
+}
+
+# the first of these LED names that exists: the color/function names
+# (green:status-6) from IDEAS WRT 0.6 on, the old labels (green:pon) before
+ledname() {
+	for n; do [ -d "$LED_DIR/$n" ] && { echo "$n"; return 0; }; done
+	return 0
+}
+LED_PON=$(ledname green:status-6 green:pon)
+LED_LOS=$(ledname red:alarm-10 red:los)
+LED_NET=$(ledname green:wan-online-1 green:internet)
+
+# led <name> off|on|<on_ms>|dev:<netdev>: set an LED, only when it changes.
+# dev: is on while the device has link and blinks on its traffic.
+led() {
+	local l="$LED_DIR/$1" last
+	[ -n "$1" ] && [ -d "$l" ] || return
+	eval last=\$led_$(echo "$1" | tr -c 'a-z0-9\n' _)
+	[ "$last" = "$2" ] && return
+	eval led_$(echo "$1" | tr -c 'a-z0-9\n' _)=$2
+	case "$2" in
+	off|on)
+		echo none > "$l/trigger"
+		echo $([ "$2" = on ] && cat "$l/max_brightness" || echo 0) > "$l/brightness"
+		;;
+	dev:*)
+		echo netdev > "$l/trigger"
+		echo "${2#dev:}" > "$l/device_name"
+		echo 1 > "$l/link"
+		echo 1 > "$l/tx"
+		echo 1 > "$l/rx"
+		;;
+	*)
+		echo timer > "$l/trigger"
+		echo "$2" > "$l/delay_on"
+		echo "$2" > "$l/delay_off"
+		;;
+	esac
+}
+
+# update_leds <mode> <dark> <ploam_state> <wan_up> <wan_l3_dev>
+update_leds() {
+	local m="$1" dk="$2" pst="$3" wup="$4" l3d="$5"
+	if is_gpon_mode "$m"; then
+		if [ "$dk" = 1 ] || [ "$pst" = 7 ]; then
+			led "$LED_PON" off
+			led "$LED_LOS" 500
+		else
+			led "$LED_PON" on
+			led "$LED_LOS" off
+		fi
+		if [ "$m" = bridge ]; then
+			led "$LED_NET" off
+		elif [ -n "$l3d" ]; then
+			led "$LED_NET" "dev:$l3d"
+		else
+			led "$LED_NET" off
+		fi
+	else
+		# AP mode, Ethernet WAN router mode, and unconfigured desk boot:
+		# never blink red LOS or light PON when GPON fibre is not active.
+		led "$LED_PON" off
+		led "$LED_LOS" off
+		if [ "$m" = ap ]; then
+			ap_link_up && led "$LED_NET" on || led "$LED_NET" off
+		elif [ "$wup" = true ]; then
+			led "$LED_NET" on
+		else
+			led "$LED_NET" off
+		fi
+	fi
+}
+
+[ "${LINEMON_LIB_ONLY:-0}" = 1 ] && return 0 2>/dev/null || true
+
+mkdir -p $D ${KEEP%/*}
+touch $KEEP
+# after a reboot, start from the events before it
+[ -s $EVENTS ] || cp $KEEP $EVENTS
+
+ev() {
+	echo "$(date '+%F %T') $*" | tee -a $KEEP >> $EVENTS
+	trim
+}
+
+trim() {
+	local f
+	for f in $EVENTS $KEEP; do
+		[ $(wc -l < $f) -gt 300 ] && { tail -n 200 $f > $f.t; mv $f.t $f; }
+	done
+}
+
+cnt() { /usr/libexec/ideaswrt-counters | sed -n "s/^$1=//p"; }
+# a history column: "-" where this kernel has no such counter
+col() { local v=$(cnt $1); echo "${v:--}"; }
+
+dbm() { [ "${1:-0}" -gt 0 ] && awk -v p=$1 'BEGIN { printf "%.1f dBm", 10 * log(p / 1e6) / log(10) }' || echo "no light"; }
+
+name() {
+	case "$1" in
+	1) echo "initial (O1)" ;; 2) echo "standby (O2)" ;; 3) echo "serial number (O3)" ;;
+	4) echo "ranging (O4)" ;; 5) echo "registered (O5)" ;; 6) echo "signal lost (O6)" ;;
+	7) echo "stopped by the ISP (O7, Disable_SN)" ;; *) echo "no fibre" ;;
+	esac
+}
+
+ping_gw() {
+	local gw out
+	gw=$(ifstatus wan 2>/dev/null | jsonfilter -e '@.route[@.target="0.0.0.0"].nexthop' 2>/dev/null)
+	[ -n "$gw" ] || { echo "- -"; return; }
+	out=$(ping -c 3 -W 1 -q "$gw" 2>/dev/null)
+	echo "$(echo "$out" | sed -n 's|.*= [0-9.]*/\([0-9.]*\)/.*|\1|p' | cut -d. -f1) $(echo "$out" | sed -n 's/.* \([0-9]*\)% packet loss.*/\1/p')" |
+		awk '{ print ($1 == "" ? "-" : $1), ($2 == "" ? "-" : $2) }'
+}
+
+# The OLT's ANI-G (ME 263): SF and SD thresholds (BER 10^-x, G.988
+# defaults 5 and 9) and the lower and upper received-light thresholds
+# (-0.5 dB steps; 0 or 0xff = the ONU's own, here -28 and -8 dBm).
+anig() {
+	local d sf sd lo hi
+	d=$(ubus call $AG $MIBGET '{"device":0,"class_id":263,"entity_id":32769}' 2>/dev/null |
+		jsonfilter -e @.object.data 2>/dev/null)
+	byte() { local h=$(echo "$d" | cut -c$(($1 * 2 + 1))-$(($1 * 2 + 2))); [ -n "$h" ] && printf %d "0x$h" || echo 0; }
+	sf=$(byte 7) sd=$(byte 8) lo=$(byte 13) hi=$(byte 14)
+	[ $sf -ge 3 ] && [ $sf -le 8 ] || sf=5
+	[ $sd -ge 4 ] && [ $sd -le 10 ] || sd=9
+	[ $lo -gt 0 ] && [ $lo -lt 255 ] && lo=$((lo * -5)) || lo=-280
+	[ $hi -gt 0 ] && [ $hi -lt 255 ] && hi=$((hi * -5)) || hi=-80
+	echo "$sf $sd $lo $hi"
+}
+
+# xpon driver lines newer than kernel time $kt, as "<epoch> <kind> <arg>":
+# PLOAM state changes (also the short ones between two polls),
+# Deactivate_ONU-ID, ranging (EqD), OMCI MIB resets and dying gasp;
+# the OMCI agent logs as "xpon pon0:", the rest as "airoha-xpon ...";
+# the upstream xpon class logs "xpon0: GPON state -> O5", "OMCI MIB reset",
+# "GPON Deactivate_ONU-ID (msg_onu=N my_onu=N ...)" and, with the kernel
+# patches, "GPON O5 EqD adjustment: ... delta=N" and "dying-gasp interrupt"
+# Note: from kernel-patches/0016 the new stack logs "GPON state -> On" at debug
+# level only; O5 comes as "GPON O5 operational (ONU-ID=N)", and the other
+# states come from the poll and the Deactivate_ONU-ID line.
+# OFMT: awk's default rounds the kernel time, and a time rounded down lets
+# the same line through again on every poll
+kernel() {
+	logread -t -e 'airoha-xpon\|OMCI MIB reset\|GPON state -> \|Deactivate_ONU-ID\|EqD adjustment\|dying-gasp' 2>/dev/null | awk -v last=$kt -v OFMT=%.6f '
+		{ u = substr($0, index($0, "kernel: [") + 9) + 0 }
+		u <= last { next }
+		{ t = int(substr($6, 2)) }
+		/GPON state -> / && match($0, /\([0-7]\), /) { print t, u, "state", substr($0, RSTART + 1, 1) }
+		/GPON state -> O[1-7]$/ { print t, u, "state", substr($0, length($0), 1) }
+		/GPON O5 operational \(ONU-ID=/ { print t, u, "state", 5 }
+		/Deactivate_ONU-ID from the OLT/ { print t, u, "deactivate" }
+		/GPON Deactivate_ONU-ID \(msg_onu=/ && match($0, /msg_onu=[0-9]+ my_onu=[0-9]+/) {
+			split(substr($0, RSTART, RLENGTH), a, /[= ]/)
+			if (a[2] == a[4] || a[2] == 255) print t, u, "deactivate" }
+		/GPON O4 EqD: / && match($0, /byte_delay=[0-9]+/) { print t, u, "eqd", substr($0, RSTART + 11, RLENGTH - 11) }
+		/GPON O5 EqD adjustment/ && match($0, /delta=-?[0-9]+/) { print t, u, "reranged", substr($0, RSTART + 6, RLENGTH - 6) }
+		/OMCI MIB reset/ { print t, u, "mib" }
+		/dying-gasp interrupt/ { print t, u, "gasp" }
+		/restarting the PON/ && match($0, /for [0-9]+ s/) { print t, u, "regwd", substr($0, RSTART + 4, RLENGTH - 6) }'
+}
+
+# pado <epoch>: PPPoE discovery timeouts (no PADO: nobody answered) since then
+pado() {
+	logread -t -e 'Timeout waiting for PADO' 2>/dev/null | awk -v s=$1 'int(substr($6, 2)) > s { n++ } END { print n + 0 }'
+}
+
+# One full fibre restart that keeps the configuration: the xpon driver
+# folds OMCI config changes within 250 ms into one restart, so the forced
+# OLT profile goes to another value and straight back.
+restart_pon() {
+	local f o
+	if [ $AG = xpon.agent ]; then
+		f=$(ubus call xpon.agent config_get '{"device":0,"key":"olt-profile-force"}' 2>/dev/null | jsonfilter -e @.config.profile_name)
+	else
+		f=$(ubus call omci.agent status '{"device":0}' 2>/dev/null | jsonfilter -e @.status.olt_profile_forced_name)
+	fi
+	[ -n "$f" ] || return
+	o=$([ "$f" = generic ] && echo unspecified || echo generic)
+	ubus call $AG config_set "{\"device\":0,\"key\":\"olt-profile-force\",\"value\":\"$o\"}" >/dev/null 2>&1
+	ubus call $AG config_set "{\"device\":0,\"key\":\"olt-profile-force\",\"value\":\"$f\"}" >/dev/null 2>&1
+}
+
+# a fresh boot reports the boot's own driver lines too; a restarted
+# monitor only new ones
+[ -s $EVENTS ] && kt=$(cut -d' ' -f1 /proc/uptime) || kt=0
+state=x wan=x errs= weak= sdf=0 o5at=0 n=0 kick= kicks=0 ntpsynced=0 ptraf_dev= ptraf_rx= ptraf_tx= ptraf_up=
+mode=$(detect_mode)
+if is_gpon_mode "$mode"; then
+	set -- $(anig)
+	sf=$1 sd=$2 lo=$3 hi=$4
+else
+	sf=5 sd=9 lo=-280 hi=-80
+fi
+echo "$sf $sd $lo $hi" > $THR
+ev "monitor started"
+# stop with the sleep killed and reaped: procd removes the cgroup as soon
+# as this shell exits and warns if anything, even a zombie, is left in it
+trap 'kill $! 2>/dev/null; wait $!; exit 0' TERM INT
+while :; do
+	mode=$(detect_mode)
+	is_gpon_mode "$mode" && gpon=1 || gpon=0
+	st=0 rx=0 tx=0 bias=0 temp=0 btemp= dark=1
+	now=$(date +%s)
+
+	if [ "$gpon" = 1 ]; then
+		st= rx= tx= bias= temp= btemp=
+		if [ $AG = xpon.agent ]; then
+			st=$(ubus call xpon.agent ploam '{"device":0}' 2>/dev/null | jsonfilter -e @.ploam.state)
+			eval "$(ubus call xpon.agent telemetry '{"device":0}' 2>/dev/null | jsonfilter -e 'rx=@.telemetry.rx_power_nw' \
+				-e 'tx=@.telemetry.tx_power_nw' -e 'bias=@.telemetry.bias_ua' -e 'temp=@.telemetry.temp_mc' \
+				-e 'btemp=@.telemetry.bosa_temp_mc' 2>/dev/null)"
+			temp=${btemp:-$temp}
+		else
+			s=$(ubus call omci.agent status '{"device":0}' 2>/dev/null)
+			eval "$(echo "$s" | jsonfilter -e 'st=@.status.state' -e 'rx=@.status.bosa_rx_power_nw' \
+				-e 'tx=@.status.bosa_tx_power_nw' -e 'bias=@.status.bosa_bias_ua' -e 'temp=@.status.bosa_temperature_mc' 2>/dev/null)"
+		fi
+		st=${st:-0} rx=${rx:-0} tx=${tx:-0} bias=${bias:-0} temp=${temp:-0}
+
+		while read -r t u k a; do
+			[ -n "$u" ] || continue
+			kt=$u m=
+			case $k in
+			state)
+				m="fibre: $(name $a), light $(dbm $rx)"
+				[ $a = 5 ] && o5at=$t
+				;;
+			deactivate)
+				m="the ISP's OLT dropped the registration (Deactivate_ONU-ID); registering again" ;;
+			eqd)
+				# a changed delay between two rangings = a different fibre path
+				[ -n "$eqd" ] && [ $((a - eqd)) -gt 64 -o $((eqd - a)) -gt 64 ] &&
+					m="ranging: the delay to the OLT changed, EqD $eqd -> $a (fibre path changed?)"
+				eqd=$a
+				;;
+			reranged)
+				m="the OLT re-ranged the box in service, EqD changed by $a (fibre path changed?)" ;;
+			mib)
+				[ "$state" = 5 ] && [ $((t - o5at)) -gt 60 ] &&
+					m="the ISP re-provisioned the box in service (OMCI MIB reset)" ||
+					m="the ISP sent the box's configuration (OMCI MIB reset)"
+				;;
+			gasp)
+				m="power failing: dying gasp sent to the ISP" ;;
+			regwd)
+				m="fibre: light but no registration for $a s; restarted the fibre link (as a reboot would)" ;;
+			esac
+			[ -n "$m" ] && echo "$(date -d @$t '+%F %T') $m" | tee -a $KEEP >> $EVENTS
+		done <<-EOF
+		$(kernel)
+		EOF
+		trim
+		state=$st
+
+		# below the OLT's (or the box's own -28 dBm) lower light threshold
+		w=$(awk -v p=$rx -v lo=$lo 'BEGIN { print (p > 0 && 100 * log(p / 1e6) / log(10) < lo) ? 1 : 0 }')
+		[ "$w" != "$weak" ] && { [ -n "$weak" ] && [ "$w" = 1 ] && ev "light is weak: $(dbm $rx)"; weak=$w; }
+
+		# Counters jump while the receiver locks on after boot or a LOS: that
+		# burst isn't line damage, so the first 30 s of O5 only move the base.
+		# After that, report at most once per 15 min, so steady errors can't
+		# push the other events out of the log.
+		e="$(cnt hec_uncorrectable) $(cnt bip_errors) $(cnt lof) $(cnt rx_crc_errors)"
+		if [ -z "$errs" ] || [ "$st" != 5 ] || [ $((now - o5at)) -lt 30 ]; then
+			errs=$e errat=$now
+		elif [ "$e" != "$errs" ] && [ $((now - errat)) -ge 900 ]; then
+			ev "line errors: uncorrectable HEC/BIP/LOF/CRC now $e (was $errs $(((now - errat) / 60)) min ago)"
+			errs=$e errat=$now
+		fi
+
+		# below -28 dBm (the 28 dB loss TM accepts this box at) counts as no light
+		dark=$(awk -v p=$rx 'BEGIN { print (p < 1585) ? 1 : 0 }')
+		# upstream stall: bytes queued on pon0 (BQL in flight) while its
+		# transmit counter stands still for 30 s, with the fibre registered
+		q=$(cat /sys/class/net/pon0/queues/tx-*/byte_queue_limits/inflight 2>/dev/null | awk '{ s += $1 } END { print s + 0 }')
+		t=$(cat /sys/class/net/pon0/statistics/tx_packets 2>/dev/null)
+		if [ "$st" = 5 ] && [ "$q" -gt 0 ] && [ "$t" = "$ptx" ]; then
+			stall=$((stall + 1))
+			[ $stall = 15 ] && ev "upstream stall: $q bytes stuck on pon0, nothing sent for 30 s"
+		else
+			[ "${stall:-0}" -ge 15 ] && ev "upstream moving again"
+			stall=0
+		fi
+		ptx=$t
+	else
+		stall=0
+	fi
+
+	w=false
+	l3=
+	if [ "$mode" != ap ]; then
+		w=$(ifstatus wan 2>/dev/null | jsonfilter -e @.up 2>/dev/null)
+		w=${w:-false}
+		[ "$w" != "$wan" ] && { [ "$wan" != x ] && ev "internet: $([ "$w" = true ] && echo up || echo down)"; wan=$w; }
+		# why the login fails (netifd error codes, e.g. AUTH_FAILED);
+		# USER_REQUEST is our own ifdown or mode switch, not a failure
+		e=$(ifstatus wan 2>/dev/null | jsonfilter -e '@.errors[*].code' 2>/dev/null | grep -v '^USER_REQUEST$' | tr '\n' ' ')
+		[ "$e" != "$werr" ] && { [ -n "$e" ] && ev "internet login failed: $e"; werr=$e; }
+		# and what the ISP's server said while the login fails, e.g. "You are
+		# already logged in" (it also greets a successful login: not a reason)
+		r=$(logread -e "Remote message:" 2>/dev/null | tail -n 1 | sed 's/.*Remote message: //')
+		[ "$w" != true ] && [ -n "$r" ] && [ "$r" != "$rmsg" ] && ev "ISP says: $r"
+		rmsg=$r
+
+		# Some OLTs (Unifi on ZTE, GitHub #8) leave the data path dead after the
+		# first provisioning since power-up: registered, but PPPoE gets no answer
+		# at all. A fibre restart brings it up. Once per registration, 3 per boot.
+		# Only runs in active GPON fibre modes — never in AP or Ethernet router mode.
+		if [ "$gpon" = 1 ] && [ "$st" = 5 ] && [ "$w" != true ] && [ $o5at -gt 0 ] && [ "$kick" != $o5at ] && [ $kicks -lt 3 ] &&
+			[ $(($(date +%s) - o5at)) -ge 60 ] && [ "$("$UCI_BIN" -q get network.wan.proto)" = pppoe ] &&
+			[ $(pado $o5at) -ge 2 ]; then
+			kick=$o5at kicks=$((kicks + 1))
+			ev "internet: no answer from the ISP since the fibre registered; restarting the fibre link"
+			restart_pon
+		fi
+
+		l3=$([ "$w" = true ] && [ "$mode" != bridge ] && ifstatus wan 2>/dev/null | jsonfilter -e @.l3_device 2>/dev/null)
+	fi
+
+	update_leds "$mode" "$dark" "$st" "$w" "$l3"
+
+	if [ $((n % 30)) = 0 ]; then
+		if [ "$gpon" = 1 ]; then
+			p=$([ "$w" = true ] && ping_gw || echo "- -")
+			b=$(cnt bip_errors) f=$(cnt rx_frames)
+			echo "$(date +%s) $st $rx $tx $bias $temp $(col hec_corrected_1bit) $(col hec_corrected_2bit) $(col hec_uncorrectable) $(col rx_crc_errors) ${b:--} $(col lof) $(col fec_corrected_codewords) $(col fec_uncorrectable_codewords) $p ${f:--}" >> $HIST
+			[ $(wc -l < $HIST) -gt 1500 ] && { tail -n 1440 $HIST > $HIST.t; mv $HIST.t $HIST; }
+
+			# downstream bit error rate since the last sample (BIP over the
+			# 311040 bits of each 125 us frame) against the OLT's SD and SF
+			set -- $(anig)
+			sf=$1 sd=$2 lo=$3 hi=$4
+			echo "$sf $sd $lo $hi" > $THR
+			set -- $(awk -v b=$b -v pb=$pb -v f=$f -v pf=$pf -v sf=$sf -v sd=$sd 'BEGIN {
+				d = f - pf; if (d < 0) d += 4294967296; e = b - pb; if (e < 0) e += 4294967296
+				if (pf == "" || f == "" || d == 0) { print "- -"; exit }
+				ber = e / (d * 311040)
+				l = ber >= 10 ^ -sf ? 2 : ber >= 10 ^ -sd ? 1 : 0
+				printf "%.0e %d\n", ber, l }')
+			if [ "$st" = 5 ] && [ "$2" != - ] && [ "$2" != $sdf ]; then
+				case $2 in
+				2) ev "signal fail (SF): bit error rate $1 in the last minute, past the ISP's 1e-$sf alarm" ;;
+				1) ev "signal degraded (SD): bit error rate $1 in the last minute, past the ISP's 1e-$sd alarm" ;;
+				0) ev "bit error rate back under the ISP's 1e-$sd SD alarm" ;;
+				esac
+				sdf=$2
+			fi
+			pb=$b pf=$f
+		fi
+
+		# 24-hour RAM-only WAN traffic history (bytes/s, 1440 lines ~= 70 KiB, zero flash writes)
+		if [ "$mode" != ap ]; then
+			tdev="$l3"
+			[ -n "$tdev" ] || tdev=$(ifstatus wan 2>/dev/null | jsonfilter -q -e '@.l3_device' -e '@.device' | head -n1)
+			[ -n "$tdev" ] || tdev=$("$UCI_BIN" -q get network.wan.device 2>/dev/null)
+			[ -n "$tdev" ] || [ "$mode" != bridge ] || tdev=pon0
+			up_s=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+			if [ -n "$tdev" ] && [ -r "$NET_DIR/$tdev/statistics/rx_bytes" ]; then
+				trx=$(cat "$NET_DIR/$tdev/statistics/rx_bytes" 2>/dev/null)
+				ttx=$(cat "$NET_DIR/$tdev/statistics/tx_bytes" 2>/dev/null)
+				if [ -n "$trx" ] && [ -n "$ttx" ]; then
+					if [ "$tdev" = "$ptraf_dev" ] && [ -n "$ptraf_up" ] && [ "${up_s:-0}" -gt "$ptraf_up" ]; then
+						set -- $(awk -v r="$trx" -v pr="$ptraf_rx" -v t="$ttx" -v pt="$ptraf_tx" -v dt="$((up_s - ptraf_up))" 'BEGIN {
+							dr = r - pr; dx = t - pt
+							if (dr < 0) dr = 0; if (dx < 0) dx = 0
+							printf "%.0f %.0f\n", dr / dt, dx / dt
+						}')
+						echo "$now $1 $2" >> "$TRAF"
+						[ "$(wc -l < "$TRAF")" -gt 1440 ] && { tail -n 1440 "$TRAF" > "$TRAF.t"; mv "$TRAF.t" "$TRAF"; }
+					fi
+					ptraf_dev="$tdev" ptraf_rx="$trx" ptraf_tx="$ttx" ptraf_up="$up_s"
+				fi
+			fi
+		fi
+	fi
+	# No RTC: at boot sysfixtime sets the clock to the newest file in /etc.
+	# Limit SPI-NAND flash wear: touch/sync $KEEP once when NTP first syncs
+	# (epoch >= 2025-01-01), every 12 h (21600 * 2 s) thereafter, or once
+	# per hour while NTP has not yet synced (year < 2025).
+	if [ "$now" -ge 1735689600 ] && [ "$ntpsynced" = 0 ]; then
+		ntpsynced=1
+		[ "$n" -gt 0 ] && touch "$KEEP" && sync "$KEEP"
+	elif [ "$n" -gt 0 ] && [ $((n % 21600)) = 0 ]; then
+		touch "$KEEP" && sync "$KEEP"
+	elif [ "$n" -gt 0 ] && [ "$now" -lt 1735689600 ] && [ $((n % 1800)) = 0 ]; then
+		touch "$KEEP" && sync "$KEEP"
+	fi
+	n=$((n + 1))
+	sleep 2 &
+	wait $!
+done

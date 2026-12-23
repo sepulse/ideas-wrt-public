@@ -8,7 +8,7 @@ F35SQB002G SPI-NAND, MT7916 on PCIe (main + hif2), EN7571 optics.
 
 - runs from either vendor U-Boot bank (HDR2 + FIT image, also accepted
   by the stock web upgrade), stock kept in the other bank; UBI overlay
-  per bank; bank-aware sysupgrade; alphawrt-bootbank
+  per bank; bank-aware sysupgrade; ideaswrt-bootbank
 - MACs from the U-Boot env, MT7916 and EN7571 calibration from flash
 - xPON: EN7571 with the unit's own BOB, xPON PHY/MAC, pon0; the GPON
   identity is left to the OMCI agent configuration
@@ -29,7 +29,7 @@ index 7b4db5ec4c..a668ee31de 100644
  }
  
 +# Skyworth GN630V: each flash bank holds HDR2 + FIT padded to 6 MiB, then
-+# squashfs, then the UBI overlay. Helpers in /lib/upgrade/alphawrt.sh.
++# squashfs, then the UBI overlay. Helpers in /lib/upgrade/ideaswrt.sh.
 +gn630v_check_image() {
 +	[ "$(dd if="$1" bs=4 count=1 2>/dev/null)" = "HDR2" ] || {
 +		echo "Not an HDR2 (tclinux) image"; return 1; }
@@ -42,18 +42,18 @@ index 7b4db5ec4c..a668ee31de 100644
 +
 +	# upgrade in place: the bank we run from. A RAM boot (no root=) installs
 +	# to bank A, as in INSTALL.md.
-+	bank=$(alphawrt_bank) || bank=a
-+	echo "AlphaWRT: upgrading bank $bank"
++	bank=$(ideaswrt_bank) || bank=a
++	echo "IDEAS WRT: upgrading bank $bank"
 +
 +	# read the file directly: dd on a pipe can return short blocks
 +	dd if="$1" bs=64k count=96 2>/dev/null |
-+		mtd write - "$(alphawrt_part $bank kernel)" || return 1
++		mtd write - "$(ideaswrt_part $bank kernel)" || return 1
 +	dd if="$1" bs=64k skip=96 2>/dev/null |
-+		mtd write - "$(alphawrt_part $bank rootfs)" || return 1
++		mtd write - "$(ideaswrt_part $bank rootfs)" || return 1
 +
-+	alphawrt_ubi_attach "$(alphawrt_part $bank data)" format || return 1
-+	alphawrt_rootfs_data || return 1
-+	alphawrt_set_bootflag $bank || return 1
++	ideaswrt_ubi_attach "$(ideaswrt_part $bank data)" format || return 1
++	ideaswrt_rootfs_data || return 1
++	ideaswrt_set_bootflag $bank || return 1
 +
 +	[ -f "$UPGRADE_BACKUP" ] || return 0
 +	busybox mkdir -p /tmp/new_root
@@ -117,12 +117,12 @@ index 420576b36a..bf0c05bab9 100644
 +	mv $@.new $@
 +endef
 +
-+# HDR2 + FIT padded to 6 MiB + squashfs: the layout of an AlphaWRT bank
++# HDR2 + FIT padded to 6 MiB + squashfs: the layout of an IDEAS WRT bank
 +define Build/gn630v-trx
 +	PAD_ROOTFS_OFFSET_TO=$$((6 * 1024 * 1024)) ./tclinux-trx.sh \
 +		--kernel $@ --rootfs $(IMAGE_ROOTFS) --endian le \
 +		--version $(VERSION_DIST)-$(REVISION) --model EN7523,GN630 \
-+		--customer-version AlphaWRT --loadaddr 0x0 > $@.new
++		--customer-version IDEASWRT --loadaddr 0x0 > $@.new
 +	mv $@.new $@
 +endef
 +

@@ -8,8 +8,8 @@ Only `flash read` and `crc32` are sent; nothing is written.
 """
 import os, re, select, sys, termios, time, zlib
 
-PORT = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ALPHAWRT_SERIAL", "/dev/ttyUSB0")
-DUMP = os.environ.get("ALPHAWRT_DUMP", "backup/stock")  # made by tools/dump_mtd.sh
+PORT = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("IDEASWRT_SERIAL", "/dev/ttyUSB0")
+DUMP = os.environ.get("IDEASWRT_DUMP", "backup/stock")  # made by tools/dump_mtd.sh
 PARTS = [("mtd1-romfile", 0x80000, 0x40000), ("mtd7-reservearea", 0xddc0000, 0x240000),
          ("mtd2-tclinux", 0xc0000, 0x2000000), ("mtd3-tclinux_slave", 0x20c0000, 0x2000000)]
 RAM = 0x8a000000

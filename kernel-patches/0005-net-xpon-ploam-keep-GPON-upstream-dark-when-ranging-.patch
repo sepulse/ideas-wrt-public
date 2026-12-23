@@ -5,7 +5,7 @@ Subject: [PATCH] net: xpon: ploam: keep GPON upstream dark when ranging would
  hurt
 
 Two cases where ranging right away does the ONU harm, both carried by
-AlphaWRT on the earlier GN630V xPON driver:
+IDEAS WRT on the earlier GN630V xPON driver:
 
 - No serial from the device tree, NVMEM or the MAC: the MAC started on
   the generated AIRH serial about 25 s before userspace applied the real

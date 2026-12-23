@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Test which port forwards alphawrt-synproxy covers, and which it leaves to
+# Test which port forwards ideaswrt-synproxy covers, and which it leaves to
 # fw4, on an OpenWrt root filesystem (uci, /lib/functions.sh, busybox ip).
 # Reads a throwaway config directory, never /etc/config:
 #
@@ -8,7 +8,7 @@
 #     /bin/sh /repo/tools/test-synproxy-config.sh
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-SYNPROXY="$HERE/package/alphawrt-synproxy/root/usr/libexec/alphawrt/synproxy"
+SYNPROXY="$HERE/package/ideaswrt-synproxy/root/usr/libexec/ideaswrt/synproxy"
 UCI_CONFIG_DIR=$(mktemp -d)
 export UCI_CONFIG_DIR
 trap 'rm -rf "$UCI_CONFIG_DIR"' EXIT

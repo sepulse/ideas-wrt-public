@@ -5,9 +5,10 @@ import subprocess
 import sys
 
 REQUIRED = {
-    "alphawrt-ui", "luci-app-alphawrt", "rpcd", "uhttpd-mod-ubus",
-    "kmod-mt7915e", "kmod-mt7916-firmware", "wpad-mbedtls", "dnsproxy",
-    "odhcpd-ipv6only", "usign", "ca-bundle", "jsonfilter", "uclient-fetch",
+    "ideaswrt-ui", "luci-app-ideaswrt", "luci-theme-ideaswrt", "ideaswrt-synproxy",
+    "rpcd", "uhttpd-mod-ubus", "kmod-mt7915e", "kmod-mt7916-firmware",
+    "wpad-mbedtls", "dnsproxy", "odhcpd-ipv6only", "usign", "ca-bundle",
+    "jsonfilter", "uclient-fetch", "etherwake", "ddns-scripts",
 }
 
 

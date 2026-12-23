@@ -9,7 +9,7 @@
 #
 # Images end up in <openwrt-dir>/bin/targets/airoha/en7523/:
 #   *-squashfs-tclinux-factory.bin   install from the stock web UI
-#   *-squashfs-sysupgrade.bin        upgrade from AlphaWRT
+#   *-squashfs-sysupgrade.bin        upgrade from IDEAS WRT
 #   *-initramfs-kernel.bin           RAM boot over U-Boot TFTP (docs/INSTALL.md)
 set -eu
 
@@ -25,16 +25,46 @@ DIR=${1:-openwrt}
 PUBLIC_KEY_PATH=${PUBLIC_KEY_PATH:-}
 PUBLIC_FEED=${PUBLIC_FEED:-}
 case "$PUBLIC_KEY_PATH" in ''|/*) ;; *) PUBLIC_KEY_PATH="$PWD/$PUBLIC_KEY_PATH" ;; esac
-GIT_AM="git -c user.name=AlphaWRT -c user.email=build@alphawrt.invalid am -q --committer-date-is-author-date"
+GIT_AM="git -c user.name=IDEASWRT -c user.email=build@ideaswrt.invalid am -q --committer-date-is-author-date"
 
 [ -d "$DIR/.git" ] || git clone "$TREE" "$DIR"
 cd "$DIR"
 git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch -q "$TREE" "$BASE"
 # -f: a previous run leaves the voice nodes appended to the board dts
-git checkout -q -f -B alphawrt "$BASE"
+git checkout -q -f -B ideaswrt "$BASE"
 # Same patches give the same commits, so the same SOURCE_DATE_EPOCH (the
 # last commit's date) and revision on every machine
 $GIT_AM "$HERE"/patches/*.patch
+# Align GN630V bank MTD partition labels with IDEAS WRT preinit/sysupgrade
+# (matched by exact NAND offsets; preserves HEAD timestamp for reproducible builds)
+python3 - target/linux/airoha/dts/en7523-skyworth_gn630v.dts <<'PY'
+import re, sys
+from pathlib import Path
+
+p = Path(sys.argv[1])
+text = p.read_text("utf-8")
+labels = (
+	("6c0000", "ideaswrt_rootfs"),
+	("16c0000", "ideaswrt_data"),
+	("26c0000", "ideaswrt_rootfs_b"),
+	("36c0000", "ideaswrt_data_b"),
+)
+for off, name in labels:
+	pat = re.compile(rf'(partition@{off}\s*\{{[^{{}}]*?label\s*=\s*")[^"]+(")', re.S)
+	text, n = pat.subn(rf'\g<1>{name}\g<2>', text, count=1)
+	if n != 1:
+		raise SystemExit(f"Failed to update partition@{off} label in {p}")
+for _, name in labels:
+	if f'label = "{name}";' not in text:
+		raise SystemExit(f"Missing label {name} in {p}")
+p.write_text(text, encoding="utf-8", newline="\n")
+PY
+DTS_DATE=$(git log -1 --format=%cI)
+git diff --quiet target/linux/airoha/dts/en7523-skyworth_gn630v.dts || \
+	GIT_AUTHOR_DATE="$DTS_DATE" GIT_COMMITTER_DATE="$DTS_DATE" \
+	git -c user.name=IDEASWRT -c user.email=build@ideaswrt.invalid \
+	commit -q -m "airoha: en7523: gn630v: name bank MTD partitions for IDEAS WRT" \
+	target/linux/airoha/dts/en7523-skyworth_gn630v.dts
 git branch -q -f openwrt-main "$MAIN"
 git branch -q -u openwrt-main
 git config core.abbrev 10
@@ -46,14 +76,14 @@ git config core.abbrev 10
 # LINUX_VERSION; the same patches give the same commit, so the same ref.
 [ -d airoha-kernel/.git ] || git clone -q --no-checkout "$KTREE" airoha-kernel
 git -C airoha-kernel cat-file -e "$KBASE^{commit}" 2>/dev/null || git -C airoha-kernel fetch -q "$KTREE" "$KBASE"
-git -C airoha-kernel checkout -q -f -B alphawrt "$KBASE"
+git -C airoha-kernel checkout -q -f -B ideaswrt "$KBASE"
 (cd airoha-kernel && $GIT_AM "$HERE"/kernel-patches/*.patch)
 KREF=$(git -C airoha-kernel rev-parse HEAD)
 # Note: OpenNPU (the NPU firmware) builds with GCC and binutils forks that
 # only sirherobrine23.com.br serves, where a full clone takes hours. With
 # $SRC_MIRROR/{gcc,binutils,OpenNPU}.git (tools/seed-src-mirror.sh) the
 # build clones those instead; without it the build downloads them as usual.
-SRC_MIRROR=${SRC_MIRROR:-$HOME/.cache/alphawrt-src}
+SRC_MIRROR=${SRC_MIRROR:-$HOME/.cache/ideaswrt-src}
 if [ -d "$SRC_MIRROR/gcc.git" ]; then
 	n=0
 	for r in gcc binutils OpenNPU; do
@@ -64,20 +94,20 @@ if [ -d "$SRC_MIRROR/gcc.git" ]; then
 	export GIT_CONFIG_COUNT=$n
 fi
 
-# AlphaWRT's own packages go inside the tree (not a linked feed), so the
+# IDEAS WRT's own packages go inside the tree (not a linked feed), so the
 # images carry no path from the build machine. They aren't in git, so they
 # take the tree's date instead of the checkout time.
-rm -rf package/alphawrt && cp -R "$HERE/package" package/alphawrt
+rm -rf package/ideaswrt && cp -R "$HERE/package" package/ideaswrt
 # Restore executable modes and the theme links when building a Windows source copy.
-python3 "$HERE/tools/stage-public.py" package/alphawrt
-for p in package/alphawrt/*/; do git log -1 --format=%ct > "$p/version.date"; done
+python3 "$HERE/tools/stage-public.py" package/ideaswrt
+for p in package/ideaswrt/*/; do git log -1 --format=%ct > "$p/version.date"; done
 # The NPU runs OpenNPU, built from source (airoha-en7523-npu-firmware);
 # the stock NPU blobs no longer go into the image.
 rm -rf files
 if [ -n "$PUBLIC_KEY_PATH" ] || [ -n "$PUBLIC_FEED" ]; then
 	case "$PUBLIC_FEED" in https://*/latest.json) ;; *) echo "Invalid PUBLIC_FEED" >&2; exit 1 ;; esac
 	python3 "$HERE/tools/stage-public.py" --public-key "$PUBLIC_KEY_PATH"
-	dst=package/alphawrt/alphawrt-ui/root/usr/share/ideas-public
+	dst=package/ideaswrt/ideaswrt-ui/root/usr/share/ideas-public
 	mkdir -p "$dst"
 	cp "$PUBLIC_KEY_PATH" "$dst/release.pub"
 	printf '%s\n' "$PUBLIC_FEED" > "$dst/feed"
@@ -109,6 +139,9 @@ if [ -f feeds/packages/net/dnsproxy/files/dnsproxy.init ]; then
 	grep -q 'procd_set_param respawn 3600 5 0' feeds/packages/net/dnsproxy/files/dnsproxy.init || \
 		sed -i 's/^[[:space:]]*procd_set_param respawn$/\tprocd_set_param respawn 3600 5 0/' \
 			feeds/packages/net/dnsproxy/files/dnsproxy.init
+	grep -q 'procd_set_param respawn 3600 5 0' feeds/packages/net/dnsproxy/files/dnsproxy.init || {
+		echo "Failed to patch dnsproxy respawn" >&2; exit 1
+	}
 fi
 # every feed package gn630v.config selects, or defconfig silently drops it
 ./scripts/feeds install luci dnsproxy luci-proto-wireguard qrencode usteer luci-app-usteer \
@@ -140,7 +173,7 @@ make defconfig
 grep -qx 'CONFIG_TARGET_airoha_en7523_DEVICE_skyworth_gn630v=y' .config || {
 	echo "Missing GN630V target" >&2; exit 1
 }
-for pkg in alphawrt-ui luci-app-alphawrt dnsproxy odhcpd-ipv6only usign ca-bundle jsonfilter uclient-fetch etherwake ddns-scripts; do
+for pkg in ideaswrt-ui luci-app-ideaswrt luci-theme-ideaswrt ideaswrt-synproxy dnsproxy odhcpd-ipv6only usign ca-bundle jsonfilter uclient-fetch etherwake ddns-scripts; do
 	grep -qx "CONFIG_PACKAGE_$pkg=y" .config || { echo "Missing $pkg" >&2; exit 1; }
 done
 if grep -qx 'CONFIG_PACKAGE_school-config=y' .config; then exit 1; fi

@@ -22,7 +22,7 @@ provisioning windows:
 
 Signed-off-by: Ifran Ali <khanu.i.i.k.2000@gmail.com>
 
-AlphaWRT: from airoha/kernel airoha_all dd7515d57f (2026-12-05), after our
+IDEAS WRT: from airoha/kernel airoha_all dd7515d57f (2026-12-05), after our
 KBASE fcecadf417. Rebased onto kernel-patches/0014: the "GPON OMCC
 enabled" line takes this commit's short dev_dbg instead of 0014's
 register dump (flash 9 already captured those registers, and that print
