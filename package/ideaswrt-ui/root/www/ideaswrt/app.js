@@ -122,7 +122,7 @@ function shell(page, main) {
 					h('div', {}, 'Public Edition'))),
 			h('div', { class: 'flex-1 min-w-0' }, main)),
 		/* Mobile bottom dock */
-		h('nav', { class: 'dock lg:hidden bg-base-100 border-t border-base-300', 'aria-label': 'Main' }, dock().map(id => {
+		h('nav', { class: 'dock z-20 lg:hidden bg-base-100 border-t border-base-300', 'aria-label': 'Main' }, dock().map(id => {
 			const [ , label, ic ] = allNav().find(n => n[0] == id) || [ 'more', t('nav_more'), 'more' ];
 			const on = id == page || (id == 'more' && !dock().includes(page));
 			return h('a', { href: `#/${id}`, class: on ? 'dock-active text-primary' : null, 'aria-current': on ? 'page' : null },
@@ -209,7 +209,10 @@ function loginView(error) {
 			h('p', { class: 'text-center text-xs opacity-70' }, 'Skyworth GN630V · Public Edition')));
 	form.addEventListener('submit', async e => {
 		e.preventDefault();
-		form.querySelector('.btn-primary').classList.add('btn-disabled');
+		const btn = form.querySelector('.btn-primary');
+		if (btn.disabled) return;
+		btn.disabled = true;
+		btn.classList.add('btn-disabled');
 		if (!pw.value && await factorySession()) return welcome();
 		if (await login(pw.value)) {
 			advanced = false;
@@ -266,7 +269,7 @@ async function show() {
 	const spinner = h('span', { class: 'loading loading-spinner loading-md text-primary block mx-auto my-16', 'aria-label': 'Loading' });
 	main.append(spinner);
 	main.addEventListener('input', e => {
-		if (e.target.type != 'search') main.dataset.edited = '1';
+		if (e.target.type != 'search' && !e.target.closest('[data-no-dirty]')) main.dataset.edited = '1';
 	});
 	if (page != 'setup' && page != 'manual') onboarding = false;
 	if (onboarding && page == 'setup') {
@@ -287,8 +290,14 @@ async function show() {
 		const tick = await mod.render(main, { uci, call, page, signal, advanced, switchMode, hasWifi: hasWifi() });
 		if (!main.isConnected) return;
 		spinner.remove();
-		if (typeof tick == 'function')
-			timer = setInterval(() => { if (!document.hidden) tick().catch(fail); }, 5000);
+		if (typeof tick == 'function') {
+			let polling = false;
+			timer = setInterval(() => {
+				if (polling || document.hidden || !main.isConnected) return;
+				polling = true;
+				tick().catch(e => main.isConnected && fail(e)).finally(() => { polling = false; });
+			}, 5000);
+		}
 	}
 	catch (e) { spinner.remove(); if (main.isConnected) fail(e); }
 }
@@ -300,7 +309,13 @@ function fail(e) {
 		return entry();
 	}
 	console.error(e);
-	document.getElementById('main')?.append(h('div', { role: 'alert', class: 'alert alert-error alert-soft' }, icon('bad'), `Something went wrong: ${e.message}`));
+	const box = h('div', { role: 'alert', class: 'alert alert-error alert-soft' }, icon('bad'), `Something went wrong: ${e.message}`);
+	const m = document.getElementById('main');
+	if (m) return m.append(box);
+	app.replaceChildren(h('main', { class: 'min-h-dvh grid place-items-center p-4' },
+		h('div', { class: 'card bg-base-100 border border-base-300 w-full max-w-sm' },
+			h('div', { class: 'card-body gap-4' }, box,
+				h('button', { type: 'button', class: 'btn btn-primary w-full', onclick: () => start().catch(fail) }, tr('Retry', 'Cuba semula'))))));
 }
 
 async function syncClock() {

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Blacklist br-lan in bridger so WED/L2B bridge acceleration stays strictly on
+# GPON br-wan and never causes Wi-Fi roaming blackholes or mDNS/DHCP drops on
+# br-lan in Router or AP mode.
+
+UCI_BIN="${BRIDGER_UCI:-uci}"
+"$UCI_BIN" -q get bridger.@defaults[0] >/dev/null 2>&1 || exit 0
+case " $("$UCI_BIN" -q get bridger.@defaults[0].blacklist 2>/dev/null) " in
+*" br-lan "*) exit 0 ;;
+esac
+"$UCI_BIN" add_list bridger.@defaults[0].blacklist='br-lan'
+"$UCI_BIN" commit bridger
+exit 0

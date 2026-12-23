@@ -97,10 +97,10 @@ export default {
 	},
 
 	setupCard() {
+		const btn = h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => this.enableServer(btn) }, 'Set up WireGuard');
 		return card('vpn', 'WireGuard', badge('off', 'Off'), h('div', { class: 'space-y-3' },
 			h('p', { class: 'text-sm opacity-80' }, 'A private, fast, encrypted tunnel back home: browse safely on public Wi-Fi, reach your NAS and servers, and send your phone’s traffic through your home fibre.'),
-			h('div', { class: 'card-actions justify-end' },
-				h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => this.enableServer() }, 'Set up WireGuard'))));
+			h('div', { class: 'card-actions justify-end' }, btn)));
 	},
 
 	serverCard(wg, serverPub, endpoint, livePeers = []) {
@@ -153,67 +153,71 @@ export default {
 			h('div', { class: 'card-actions justify-end' }, add)));
 	},
 
-	async enableServer() {
-		const keyGen = await maybe('luci.wireguard', 'generateKeyPair');
-		if (!keyGen?.keys?.priv)
-			return toast('bad', 'Could not generate WireGuard keypair on this box.');
+	async enableServer(btn) {
+		if (btn?.disabled) return;
+		if (btn) btn.disabled = true;
+		try {
+			const keyGen = await maybe('luci.wireguard', 'generateKeyPair');
+			if (!keyGen?.keys?.priv)
+				return toast('bad', 'Could not generate WireGuard keypair on this box.');
 
-		const priv = keyGen.keys.priv;
-		const wgValues = {
-			proto: 'wireguard',
-			private_key: priv,
-			listen_port: '51820',
-			addresses: [ '10.8.0.1/24' ]
-		};
-		const ops = [
-			uci.get('network', 'wg0')
-				? [ 'set', 'network', 'wg0', wgValues ]
-				: [ 'add', 'network', 'interface', wgValues, 'wg0' ]
-		];
+			const priv = keyGen.keys.priv;
+			const wgValues = {
+				proto: 'wireguard',
+				private_key: priv,
+				listen_port: '51820',
+				addresses: [ '10.8.0.1/24' ]
+			};
+			const ops = [
+				uci.get('network', 'wg0')
+					? [ 'set', 'network', 'wg0', wgValues ]
+					: [ 'add', 'network', 'interface', wgValues, 'wg0' ]
+			];
 
-		const zones = uci.sections('firewall', 'zone');
-		const vpnZone = zones.find(z => z.name == 'vpn');
-		if (!vpnZone) {
-			ops.push([ 'add', 'firewall', 'zone', {
-				name: 'vpn',
-				network: [ 'wg0' ],
-				input: 'ACCEPT',
-				output: 'ACCEPT',
-				forward: 'ACCEPT',
-				masq: '1'
-			} ]);
-		} else {
-			const nets = list(vpnZone.network);
-			if (!nets.includes('wg0')) {
-				ops.push([ 'set', 'firewall', vpnZone['.name'], { network: [ ...nets, 'wg0' ] } ]);
+			const zones = uci.sections('firewall', 'zone');
+			const vpnZone = zones.find(z => z.name == 'vpn');
+			if (!vpnZone) {
+				ops.push([ 'add', 'firewall', 'zone', {
+					name: 'vpn',
+					network: [ 'wg0' ],
+					input: 'ACCEPT',
+					output: 'ACCEPT',
+					forward: 'ACCEPT',
+					masq: '1'
+				} ]);
+			} else {
+				const nets = list(vpnZone.network);
+				if (!nets.includes('wg0')) {
+					ops.push([ 'set', 'firewall', vpnZone['.name'], { network: [ ...nets, 'wg0' ] } ]);
+				}
 			}
-		}
 
-		const fwds = uci.sections('firewall', 'forwarding');
-		if (!fwds.some(f => f.src == 'vpn' && f.dest == 'wan')) {
-			ops.push([ 'add', 'firewall', 'forwarding', { src: 'vpn', dest: 'wan' } ]);
-		}
-		if (!fwds.some(f => f.src == 'vpn' && f.dest == 'lan')) {
-			ops.push([ 'add', 'firewall', 'forwarding', { src: 'vpn', dest: 'lan' } ]);
-		}
+			const fwds = uci.sections('firewall', 'forwarding');
+			if (!fwds.some(f => f.src == 'vpn' && f.dest == 'wan')) {
+				ops.push([ 'add', 'firewall', 'forwarding', { src: 'vpn', dest: 'wan' } ]);
+			}
+			if (!fwds.some(f => f.src == 'vpn' && f.dest == 'lan')) {
+				ops.push([ 'add', 'firewall', 'forwarding', { src: 'vpn', dest: 'lan' } ]);
+			}
 
-		const rules = uci.sections('firewall', 'rule');
-		if (!rules.some(r => r.name == 'Allow-WireGuard')) {
-			ops.push([ 'add', 'firewall', 'rule', {
-				name: 'Allow-WireGuard',
-				src: 'wan',
-				proto: 'udp',
-				dest_port: '51820',
-				target: 'ACCEPT'
-			} ]);
-		}
+			const rules = uci.sections('firewall', 'rule');
+			if (!rules.some(r => r.name == 'Allow-WireGuard')) {
+				ops.push([ 'add', 'firewall', 'rule', {
+					name: 'Allow-WireGuard',
+					src: 'wan',
+					proto: 'udp',
+					dest_port: '51820',
+					target: 'ACCEPT'
+				} ]);
+			}
 
-		const ok = await save(ops, { what: 'Setting up WireGuard VPN' }).catch(e => { toast('bad', e.message); return null; });
-		if (ok === false) return toast('warn', 'The box didn’t confirm the change, so it was undone.');
-		if (ok) {
-			toast('ok', 'WireGuard VPN server enabled.');
-			redraw();
-		}
+			const ok = await save(ops, { what: 'Setting up WireGuard VPN' }).catch(e => { toast('bad', e.message); return null; });
+			if (ok === false) return toast('warn', 'The box didn’t confirm the change, so it was undone.');
+			if (ok) {
+				toast('ok', 'WireGuard VPN server enabled.');
+				redraw();
+			}
+		} finally { if (btn) btn.disabled = false; }
 	},
 
 	async addPeer(serverPub, endpoint) {
@@ -236,10 +240,13 @@ export default {
 
 		const desc = (nameField.input.value || '').trim() || 'Device';
 		const routeMode = routeSel.input.value;
-		const [ clientKeys, pskRes ] = await Promise.all([
-			call('luci.wireguard', 'generateKeyPair'),
-			call('luci.wireguard', 'generatePsk').catch(() => null)
-		]);
+		let clientKeys, pskRes;
+		try {
+			[ clientKeys, pskRes ] = await Promise.all([
+				call('luci.wireguard', 'generateKeyPair'),
+				call('luci.wireguard', 'generatePsk').catch(() => null)
+			]);
+		} catch (e) { return toast('bad', e.message || 'Could not generate client keypair.'); }
 
 		if (!clientKeys?.keys?.pub)
 			return toast('bad', 'Could not generate client keypair.');

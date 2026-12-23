@@ -1,11 +1,13 @@
-/* Save UCI ops with optional rollback, plus reconnect/redirect helpers. */
 import { call, AuthError } from './rpc.js';
 import { busy } from './ui.js';
 import { tr } from './i18n.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+let inFlight = false;
 
 export async function save(ops, { rollback = true, timeout = 30, what = 'Saving your settings' } = {}) {
+	if (inFlight) throw new Error(tr('Another save is already in progress.', 'Simpanan lain sedang berjalan.'));
+	inFlight = true;
 	const b = busy(what, rollback ? `If this page can’t reach the box afterwards, the old settings come back by themselves within ${timeout} seconds.` : 'Devices on Wi-Fi reconnect in a few seconds.');
 	try {
 		for (const [ op, config, section, arg, name ] of ops) {
@@ -27,30 +29,30 @@ export async function save(ops, { rollback = true, timeout = 30, what = 'Saving 
 		await call('uci', 'apply', rollback ? { rollback: true, timeout } : { rollback: false });
 		if (!rollback)
 			return true;
-		/* services restart first; then confirm, or the box rolls back */
-		for (let i = 0; i < timeout / 2 - 2; i++) {
+		const deadline = Date.now() + timeout * 1000;
+		while (Date.now() < deadline) {
 			await sleep(2000);
-			try { await call('uci', 'confirm'); return true; }
+			try { await call('uci', 'confirm', {}, undefined, { timeout: 3000 }); return true; }
 			catch (e) { if (e instanceof AuthError) throw e; }
 		}
 		return false;
 	}
 	catch (e) {
-		/* drop what we staged, so the next save starts clean */
 		for (const c of new Set(ops.map(o => o[1]))) await call('uci', 'revert', { config: c }).catch(() => {});
 		throw e;
 	}
-	finally { b.close(); }
+	finally { inFlight = false; b.close(); }
 }
 
-/* after a restart or firmware update: wait for the box, then reload */
 export async function awaitReconnect(b, first = 30000) {
 	await sleep(first);
 	for (;;) {
+		const ac = new AbortController(), t = setTimeout(() => ac.abort(), 4000);
 		try {
-			const r = await fetch(`/ideaswrt/favicon.svg?${Date.now()}`, { cache: 'no-store' });
+			const r = await fetch(`/ideaswrt/favicon.svg?${Date.now()}`, { cache: 'no-store', signal: ac.signal });
 			if (r.ok) return location.reload();
-		} catch (e) {}
+		} catch {}
+		finally { clearTimeout(t); }
 		b?.text('Still waiting for the box to come back…');
 		await sleep(5000);
 	}

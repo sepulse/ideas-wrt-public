@@ -63,6 +63,12 @@ validate() {
 state() { printf '%s %s\n' "$id" "$1" > task.new && mv task.new task; }
 fetch() { uclient-fetch -q -T "${3:-30}" -O "$2" "$1"; }
 install_image() {
+	local free_kb
+	free_kb=$(df -Pk "$root" 2>/dev/null | awk 'NR==2 { print $4 }')
+	case "$free_kb" in
+		''|*[!0-9]*) ;;
+		*) [ "$free_kb" -ge 32768 ] || { state no_space; return 1; } ;;
+	esac
 	state downloading
 	fetch "$image" image.bin || { state download_failed; return 1; }
 	state verifying
@@ -77,9 +83,15 @@ if [ "$2" != status ]; then
 	exec 9>lock
 	flock -n 9 || fail busy
 	if [ "$2" = check ]; then
-		fetch "$url" next 12 && fetch "$url.sig" next.sig 12 || fail download_failed
-		validate next || fail invalid_manifest
-		mv next.sig release.sig && mv next release || fail cache_failed
+		if ! { fetch "$url" next 12 && fetch "$url.sig" next.sig 12; }; then
+			rm -f next next.sig
+			fail download_failed
+		fi
+		if ! validate next; then
+			rm -f next next.sig
+			fail invalid_manifest
+		fi
+		mv next.sig release.sig && mv next release || { rm -f next next.sig; fail cache_failed; }
 	else
 		read -r input || [ -n "$input" ] || fail invalid_request
 		json_load "$input" || fail invalid_request

@@ -1,7 +1,3 @@
-/*
- * QoS / SQM Anti-Bufferbloat (sqm-scripts + CAKE / fq_codel):
- * Easy Malaysian fibre presets + custom bandwidth + overhead + EN7523 guidance.
- */
 import { h, card, badge, field, toggle, choice, toast, redraw } from './ui.js';
 import { tr } from './i18n.js';
 import { uci } from './rpc.js';
@@ -12,7 +8,7 @@ const PRESETS = () => [
 	[ 'unifi100', 'Unifi 100M / 50M → 90 / 45 Mbps', 90000, 45000, 44 ],
 	[ 'unifi300', 'Unifi 300M / 50M → 270 / 45 Mbps', 270000, 45000, 44 ],
 	[ 'unifi500', 'Unifi 500M / 100M → 450 / 90 Mbps', 450000, 90000, 44 ],
-	[ 'time200', 'TIME 200M / 200M → 180 / 180 Mbps', 180000, 180000, 18 ],
+	[ 'time200', 'TIME 200M / 200M → 180 / 180 Mbps', 180000, 180000, 44 ],
 	[ 'maxis300', 'Maxis 300M / 50M → 270 / 45 Mbps', 270000, 45000, 44 ]
 ];
 
@@ -34,7 +30,7 @@ export function sqmSettings({ ap, bridge, live }) {
 			h('p', { class: 'settings-hint' }, tr('SQM runs only in Router mode on the WAN interface.', 'SQM hanya berfungsi dalam mod Router pada antara muka WAN.')));
 
 	const q = uci.sections('sqm', 'queue')[0];
-	const wanDev = live?.l3_device || live?.device || uci.get('network', 'wan', 'device') || 'wan';
+	const wanDev = live?.l3_device || (uci.get('network', 'wan', 'proto') == 'pppoe' ? 'pppoe-wan' : '') || live?.device || uci.get('network', 'wan', 'device') || 'wan';
 	const enabled = q?.enabled == '1';
 	const curDown = Math.round((+(q?.download || 90000)) / 1000);
 	const curUp = Math.round((+(q?.upload || 45000)) / 1000);
@@ -76,14 +72,17 @@ export function sqmSettings({ ap, bridge, live }) {
 			verbosity: '5'
 		};
 		const ops = [ q ? [ 'set', 'sqm', q['.name'], vals ] : [ 'add', 'sqm', 'queue', vals, 'wan' ] ];
+		const wasActive = uci.sections('sqm', 'queue').some(x => x.enabled == '1');
 		const sqmActive = on.input.checked || uci.sections('sqm', 'queue').some(x => x['.name'] != q?.['.name'] && x.enabled == '1');
-		if (!uci.get('firewall', '@defaults[0]')) await uci.load('firewall');
-		const fwDef = uci.get('firewall', '@defaults[0]');
-		if (fwDef?.['.name']) {
-			ops.push([ 'set', 'firewall', fwDef['.name'], {
-				flow_offloading: sqmActive ? '0' : '1',
-				flow_offloading_hw: '0'
-			} ]);
+		if (sqmActive || wasActive) {
+			if (!uci.get('firewall', '@defaults[0]')) await uci.load('firewall');
+			const fwDef = uci.get('firewall', '@defaults[0]');
+			if (fwDef?.['.name']) {
+				ops.push([ 'set', 'firewall', fwDef['.name'], {
+					flow_offloading: sqmActive ? '0' : '1',
+					flow_offloading_hw: '0'
+				} ]);
+			}
 		}
 		const ok = await save(ops, { what: tr('Saving SQM', 'Menyimpan SQM') }).catch(e => { toast('bad', e.message); return null; });
 		if (ok != null) toast(ok ? 'ok' : 'warn', ok ? tr('SQM settings saved.', 'Tetapan SQM disimpan.') : tr('Changes reverted.', 'Perubahan dibatalkan.'));

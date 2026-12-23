@@ -161,6 +161,7 @@ export function dnsSettings({ ap, bridge, live, compact = false, showRebind = fa
 				if (scoped.length) dmVals.server = scoped;
 				else if (dm.server != null) ops.push([ 'unset', 'dhcp', key, 'server' ]);
 				if (dm.noresolv != null) ops.push([ 'unset', 'dhcp', key, 'noresolv' ]);
+				if (uci.get('dnsproxy', 'global')) ops.push([ 'set', 'dnsproxy', 'global', { enabled: '0' } ]);
 			} else {
 				let up = row[3];
 				if (selected == 'custom') {

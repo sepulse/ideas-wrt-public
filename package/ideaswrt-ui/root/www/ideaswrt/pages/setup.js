@@ -1,4 +1,3 @@
-/* Manual Quick Setup */
 import { h, icon, rows, field, toggle, choice, modal, busy, toast } from '../lib/ui.js';
 import { t, tr } from '../lib/i18n.js';
 import { routerMode, call, factorySession, maybe, uci, list, DEFAULT_LAN_IP, AP_FALLBACK_IP } from '../lib/rpc.js';
@@ -30,9 +29,8 @@ const countryName = c => {
 	return regions[lang].of(c);
 };
 const wifiRadios = () => uci.sections('wireless', 'wifi-device');
-const SETUP_TIMEOUT = 90;   // seconds the box waits for this page to confirm a new mode
+const SETUP_TIMEOUT = 90;
 
-/* "48575443xxxxxxxx" (vendor as hex, as some ISPs print it) -> "HWTCxxxxxxxx" */
 function normalizeSerial(v) {
 	v = (v || '').trim();
 	if (/^[0-9A-Fa-f]{16}$/.test(v)) {
@@ -61,13 +59,10 @@ let wanSwitch = {};
 let d, presets, onts, first, noPassword, cur, err, fibre, root;
 
 const preset = () => presets.find(p => p.id == d.isp);
-/* bridge mode: the main router's address next to the box's 192.168.100.1 (issues/0008) */
 const gwError = v => /^192\.168\.100\.(\d{1,3})$/.test(v) && +v.split('.')[3] > 1 && +v.split('.')[3] < 255 ? null
 	: tr('Enter an IP from 192.168.100.2 to 192.168.100.254.', 'Masukkan IP antara 192.168.100.2 hingga 192.168.100.254.');
-/* bridge mode with the box's Wi-Fi kept on: its devices reach the internet through the router (issues/0033) */
 const wifiPath = () => d.mode == 'bridge' && hasWireless() && d.wifi_keep && !!d.bridge_gw && !gwError(d.bridge_gw);
 
-/* Bind inputs to the draft. Repaint only when a choice affects other fields. */
 function refresh(key) {
 	err = null;
 	draw();
@@ -115,7 +110,6 @@ const isBridge = () => d.mode == 'bridge';
 const keepsWifi = () => !isBridge() || d.wifi_keep;
 const hasWireless = () => d.wifi.networks.length > 0;
 
-// Match the primary interfaces used by ideaswrt.wifi. Radio indices do not identify bands.
 function manualWifi() {
 	const bands = uci.sections('wireless', 'wifi-iface').filter(w => w.device && w['.name'] == 'default_' + w.device)
 		.map(w => ({ ...w, band: uci.get('wireless', w.device, 'band') }))
@@ -130,7 +124,6 @@ function manualWifi() {
 	return editor;
 }
 
-/* Keep separate WAN drafts so a fibre VLAN never follows the user to Ethernet. */
 function cable(kind, label, description) {
 	const ethernet = kind == 'ethernet';
 	const radio = h('input', { type: 'radio', name: 'cable', value: kind, checked: ethernet == isEthernet(),
@@ -424,9 +417,7 @@ const STEPS = {
 };
 const visible = () => Object.keys(STEPS).filter(id => !STEPS[id].skip?.());
 
-/* --- the fibre step: save the identity, then watch it register --- */
 const identityArgs = () => ({ ...Object.fromEntries(IDENTITY.map(k => [ k, d[k] || '' ])), olt_profile: d.olt_profile || preset()?.olt_profile || '' });
-/* fibre.saved: the identity the box has, so an edit after saving counts as unsaved */
 const saved = () => fibre.saved == JSON.stringify(identityArgs());
 
 async function writeIdentity() {
@@ -450,35 +441,40 @@ async function saveIdentity() {
 function pollFibre() {
 	clearInterval(fibre.timer);
 	const state = fibre;
+	let busy = false;
 	const tick = async () => {
 		if (state != fibre || !root?.isConnected || cur != 'fibre') return clearInterval(state.timer);
-		const [ st, pon ] = await Promise.all([ maybe('ideaswrt.fibre', 'status').then(r => r.status || {}), maybe('ideaswrt', 'pon_info') ]);
-		if (state != fibre || !root?.isConnected || cur != 'fibre' || !saved()) return;
-		const rx = line.dbm(st.bosa_rx_power_nw);
-		fibre.stage = st.state == 5 ? 3 : rx != null && rx > -32 ? (st.state >= 2 && st.state <= 4 ? 2 : 1) : 0;
-		fibre.light = rx != null ? `${rx.toFixed(1).replace('-', '−')} dBm` : null;
-		if (fibre.stage >= 1 && !fibre.since) fibre.since = Date.now();
-		fibre.extra = null;
-		if (st.state == 5) {
-			fibre.extra = pon.vlan ? hint(tr('Detected internet VLAN ', 'VLAN internet dikesan ') + pon.vlan) : null;
-			if (pon.vlan && +pon.vlan != +d.vlan && !(isBridge() && d.trunk))
-				fibre.extra = note('alert-warning', 'warn', tr('Detected VLAN ', 'VLAN dikesan ') + pon.vlan +
-					tr('. Go back to Internet to change the selected VLAN if needed.', '. Kembali ke Internet untuk menukar VLAN pilihan jika perlu.'));
-		} else if (st.state == 7)
-			fibre.extra = note('alert-error', 'bad', tr('Registration refused. Disconnect the fibre and check the serial number.', 'Pendaftaran ditolak. Cabut kabel gentian dan semak nombor siri.'));
-		else if (fibre.since && Date.now() - fibre.since > 180000)
-			fibre.extra = note('alert-error', 'bad', [
-				tr('No registration after 3 minutes. Disconnect the fibre. ', 'Pendaftaran gagal selepas 3 minit. Cabut kabel gentian. '),
-				rx != null && rx < line.RX_MIN ? tr('Weak signal. Check the connector and cable.', 'Isyarat lemah. Semak penyambung dan kabel.')
-					: tr('Check the serial number and PLOAM password.', 'Semak nombor siri dan kata laluan PLOAM.') ]);
-		const panel = root.querySelector('.manual-fields');
-		if (panel) panel.replaceChildren(...STEPS.fibre.body());
+		if (busy || document.hidden) return;
+		busy = true;
+		try {
+			const [ st, pon ] = await Promise.all([ maybe('ideaswrt.fibre', 'status').then(r => r.status || {}), maybe('ideaswrt', 'pon_info') ]);
+			if (state != fibre || !root?.isConnected || cur != 'fibre' || !saved()) return;
+			const rx = line.dbm(st.bosa_rx_power_nw);
+			fibre.stage = st.state == 5 ? 3 : rx != null && rx > -32 ? (st.state >= 2 && st.state <= 4 ? 2 : 1) : 0;
+			fibre.light = rx != null ? `${rx.toFixed(1).replace('-', '−')} dBm` : null;
+			if (fibre.stage >= 1 && !fibre.since) fibre.since = Date.now();
+			fibre.extra = null;
+			if (st.state == 5) {
+				fibre.extra = pon.vlan ? hint(tr('Detected internet VLAN ', 'VLAN internet dikesan ') + pon.vlan) : null;
+				if (pon.vlan && +pon.vlan != +d.vlan && !(isBridge() && d.trunk))
+					fibre.extra = note('alert-warning', 'warn', tr('Detected VLAN ', 'VLAN dikesan ') + pon.vlan +
+						tr('. Go back to Internet to change the selected VLAN if needed.', '. Kembali ke Internet untuk menukar VLAN pilihan jika perlu.'));
+			} else if (st.state == 7)
+				fibre.extra = note('alert-error', 'bad', tr('Registration refused. Disconnect the fibre and check the serial number.', 'Pendaftaran ditolak. Cabut kabel gentian dan semak nombor siri.'));
+			else if (fibre.since && Date.now() - fibre.since > 180000)
+				fibre.extra = note('alert-error', 'bad', [
+					tr('No registration after 3 minutes. Disconnect the fibre. ', 'Pendaftaran gagal selepas 3 minit. Cabut kabel gentian. '),
+					rx != null && rx < line.RX_MIN ? tr('Weak signal. Check the connector and cable.', 'Isyarat lemah. Semak penyambung dan kabel.')
+						: tr('Check the serial number and PLOAM password.', 'Semak nombor siri dan kata laluan PLOAM.') ]);
+			const panel = root.querySelector('.manual-fields');
+			if (panel) panel.replaceChildren(...STEPS.fibre.body());
+		} catch {}
+		finally { busy = false; }
 	};
 	tick();
 	fibre.timer = setInterval(tick, 2000);
 }
 
-/* --- writing the configuration (quicksetup.js writeNetwork / apply) --- */
 function networkOps() {
 	const ops = [], vlan = +d.vlan || 0, iptv = routed() && d.iptv && +d.iptv_vlan;
 	const devices = uci.sections('network', 'device'), has = s => !!uci.get('network', s);
@@ -527,14 +523,14 @@ function networkOps() {
 	}
 
 	const wv = { device: (wanPort() ? 'wan' : d.mode == 'router' ? d.port : 'pon0') + (vlan ? `.${vlan}` : ''), proto: d.proto || 'dhcp' };
-	if (d.proto == 'pppoe') Object.assign(wv, { username: d.username, password: d.ppp_password, ipv6: '1' });
+	if (d.proto == 'pppoe') Object.assign(wv, { username: d.username, password: d.ppp_password, ipv6: '1', keepalive: '5 5' });
 	if (d.proto == 'static') Object.assign(wv, d.static);
 	else if (uci.get('network', 'wan', 'proto') == 'static')
 		for (const key of staticKeys) if (uci.get('network', 'wan', key) != null) ops.push([ 'unset', 'network', 'wan', key ]);
 	setOrAdd('network', 'wan', 'interface', wv);
 	ops.push([ 'unset', 'network', 'wan', 'disabled' ]);
 	if (d.proto != 'pppoe')
-		for (const o of [ 'username', 'password', 'ipv6' ]) ops.push([ 'unset', 'network', 'wan', o ]);
+		for (const o of [ 'username', 'password', 'ipv6', 'keepalive' ]) ops.push([ 'unset', 'network', 'wan', o ]);
 	setOrAdd('network', 'wan6', 'interface', { proto: 'dhcpv6', device: '@wan' });
 	ops.push([ 'unset', 'network', 'wan6', 'disabled' ]);
 	const dm = uci.get('dhcp', '@dnsmasq[0]');
@@ -663,7 +659,6 @@ async function finish() {
 	draw();
 }
 
-/* First-time and returning users follow the same conditional steps. */
 function draw() {
 	if (!root?.isConnected) return;
 	if (cur == 'done')
@@ -722,7 +717,6 @@ function go(id) {
 	if (cur == 'fibre' && saved()) pollFibre();
 }
 
-/* first run only: mark setup done without changing anything else */
 async function skip() {
 	if (!await modal(tr('Skip setup?', 'Langkau persediaan?'), h('p', {}, tr('Keep the current network settings.', 'Kekalkan tetapan rangkaian semasa.')),
 		[ [ tr('Cancel', 'Batal'), 'btn-ghost', false ], [ tr('Skip', 'Langkau'), 'btn-primary', true ] ])) return;
@@ -732,7 +726,7 @@ async function skip() {
 export default {
 	get title() { return tr('Manual setup', 'Persediaan manual'); },
 
-	async render(main, { switchMode }) {
+	async render(main, { switchMode, signal }) {
 		const [ pr, ws ] = await Promise.all([
 			maybe('ideaswrt', 'presets'),
 			maybe('ideaswrt', 'wan_mode'),
@@ -743,11 +737,14 @@ export default {
 			}),
 			uci.load('ideaswrt', 'dhcp', 'firewall', 'network', 'omci', 'xpon', 'system', 'wireless', 'dnsproxy', 'dnsdirector', 'sqm')
 		]);
+		if (!main.isConnected) return;
+		const noPw = await factorySession();
+		if (!main.isConnected) return;
 		wanSwitch = ws;
 		presets = pr.presets || [];
 		onts = pr.onts || [];
 		first = uci.get('ideaswrt', 'setup', 'done') != '1';
-		noPassword = await factorySession();
+		noPassword = noPw;
 		const [ lineMode, port ] = line.mode(), mode = routerMode() == 'ap' ? 'ap' : lineMode;
 		const wan = uci.get('network', 'wan', 'device') || '', lan = uci.get('network', 'lan') || '', m = /^(pon0|wan|lan\d)(?:\.(\d+))?$/.exec(wan);
 
@@ -768,7 +765,6 @@ export default {
 			wifi_keep: mode == 'bridge' && d.wifi.networks.some(({ b }) => b.disabled != '1' && uci.get('wireless', b.device, 'disabled') != '1'), tz: true, pw1: '', pw2: '', root_password: '',
 			bridge_gw: uci.get('network', 'gnmgmt', 'gateway') || ''
 		});
-		/* the VLAN is on the WAN device (combo/router) or on the bridge's pon0 port (bridge) */
 		for (const s of uci.sections('network', 'device'))
 			for (const p of list(s.ports)) {
 				const v = /^pon0\.(\d+)$/.exec(p);
@@ -787,6 +783,7 @@ export default {
 		cur = visible()[0];
 		err = null;
 		fibre = { stage: -1, saved: d.serial ? JSON.stringify(identityArgs()) : null };
+		signal?.addEventListener('abort', () => clearInterval(fibre.timer), { once: true });
 		root = h('section', { class: 'quick-setup manual-setup' });
 		main.append(h('div', { class: 'quick-title manual-heading' },
 			h('h1', {}, this.title),

@@ -131,14 +131,14 @@ export default {
 		};
 		return card('system', 'Firmware banks', null, h('div', {},
 			h('p', { class: 'text-sm opacity-80 mb-3' }, 'The box has two flash banks. IDEASWRT runs from one; the other usually keeps the stock firmware, so you can always go back.'),
-			h('ul', { class: 'space-y-2' }, [ 'a', 'b' ].map(b => h('li', { class: 'flex items-center gap-3 rounded-box border border-base-300 p-3' },
+			h('ul', { class: 'space-y-2' }, [ 'a', 'b' ].map(b => h('li', { class: 'flex flex-wrap items-center gap-3 rounded-box border border-base-300 p-3' },
 				h('div', { class: 'flex-1 min-w-0' },
 					h('div', { class: 'font-medium' }, `Bank ${b.toUpperCase()}`,
 						banks.running == b && h('span', { class: 'badge badge-soft badge-success badge-sm ml-2' }, 'running'),
 						banks.next == b && banks.running != b && h('span', { class: 'badge badge-soft badge-warning badge-sm ml-2' }, 'starts next')),
 					h('div', { class: 'text-sm opacity-70 truncate' }, bankLabel(banks[b]))),
 				banks.next != b && banks[b] && banks[b] != 'no bootable image' &&
-					h('button', { class: 'btn btn-sm btn-outline', onclick: () => choose(b) }, family.test(banks[b]) ? 'Start next' : 'Switch to stock'))))));
+					h('button', { class: 'btn btn-sm btn-outline shrink-0', onclick: () => choose(b) }, family.test(banks[b]) ? 'Start next' : 'Switch to stock'))))));
 	},
 
 	backup() {

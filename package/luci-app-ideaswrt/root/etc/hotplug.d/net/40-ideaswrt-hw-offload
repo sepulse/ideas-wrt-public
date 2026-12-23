@@ -1,0 +1,13 @@
+#!/bin/sh
+# Re-apply GN630V PPE hardware flowtable when Wi-Fi AP netdevs (phy*-ap0)
+# reappear after wifi reload or wifi-sched off->on, since nf_tables evicts
+# unregistered devices from ft_hw and does not re-add them automatically.
+
+[ "$ACTION" = add ] || exit 0
+case "$INTERFACE" in
+phy*-ap0) ;;
+*) exit 0 ;;
+esac
+
+[ -x /usr/libexec/ideaswrt/gn630v-hw-offload ] && /usr/libexec/ideaswrt/gn630v-hw-offload
+exit 0

@@ -49,7 +49,7 @@ function overviewContent(state, hasWifi, up, switchMode) {
 	const sameName = mainRadios.filter(({ w }) => enabled(w) && /^default_/.test(w['.name'])).length > 1 &&
 		new Set(mainRadios.filter(({ w }) => enabled(w) && /^default_/.test(w['.name'])).map(({ w }) => w.ssid)).size == 1;
 
-	/* 1. WAN & Live Traffic Card (Router) or AP Uplink Card (AP Mode) */
+	/* 1. WAN & Live Traffic Card */
 	const fallbackIp = uci.get('network', 'lan_mgmt', 'ipaddr') || '';
 	const wanCard = isAp ? summary(
 		t('mode_ap_short'), 'lan', tr('IP settings', 'Tetapan IP'),
@@ -91,8 +91,8 @@ function overviewContent(state, hasWifi, up, switchMode) {
 					h('span', {}, `${guestCount} ${guestCount == 1 ? tr('device', 'peranti') : t('devices_unit')}`))
 			].filter(Boolean)) : empty(tr('No Wi-Fi networks configured.', 'Tiada rangkaian Wi-Fi ditetapkan.')),
 			share && h('button', { type: 'button', class: 'share-wifi', 'data-control': 'qr', onclick: async () => {
-				const { showQr } = await import('./wifi.js');
-				showQr(share.w.ssid, share.w.key);
+				const { showQr } = await import(`./wifi.js?v=0.3.0`).catch(() => ({}));
+				if (showQr) showQr(share.w.ssid, share.w.key);
 			} }, icon('qr'), tr('Show Wi-Fi QR code', 'Papar kod QR Wi-Fi'))),
 		sameName ? h('span', { class: 'badge badge-soft badge-primary badge-xs' }, 'Smart Connect') : null);
 

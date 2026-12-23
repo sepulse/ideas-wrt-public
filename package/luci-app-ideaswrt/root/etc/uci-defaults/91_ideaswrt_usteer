@@ -1,8 +1,17 @@
 #!/bin/sh
-# usteer (band steering) on a single box: no AP-to-AP traffic on the LAN.
-# Its own defaults do the steering (5 GHz every 30 s, signal above -60 dBm).
+# usteer (band steering) on a single box: no AP-to-AP traffic on the LAN,
+# calm Malaysian concrete-wall thresholds (no 30 s 2.4<->5 GHz ping-pong).
 
 uci -q get usteer.@usteer[0] >/dev/null || exit 0
-uci set usteer.@usteer[0].local_mode=1
-uci commit usteer
+uci -q batch <<EOF
+set usteer.@usteer[0].local_mode=1
+set usteer.@usteer[0].band_steering_min_snr=-52
+set usteer.@usteer[0].band_steering_interval=120000
+set usteer.@usteer[0].assoc_steering=0
+set usteer.@usteer[0].probe_steering=0
+set usteer.@usteer[0].min_snr=0
+set usteer.@usteer[0].load_kick_enabled=0
+set usteer.@usteer[0].debug_level=1
+commit usteer
+EOF
 exit 0

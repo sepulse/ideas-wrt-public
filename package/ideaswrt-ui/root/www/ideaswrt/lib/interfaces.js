@@ -223,9 +223,9 @@ export function connectionEditor(advanced, presets = [], getLanIp = null) {
 			return result([]);
 		if (proto == 'pppoe') {
 			if (!value(user) || /\s/.test(value(user)) || !pass.input.value) throw Error(tr('Enter your provider’s username and password.', 'Masukkan nama pengguna dan kata laluan pembekal internet.'));
-			Object.assign(next, { username: value(user), password: pass.input.value });
-			if (wan.proto != proto) next.ipv6 = net('wan6') ? '1' : 'auto';
-		} else if (wan.proto == 'pppoe') remove.push('username', 'password', 'ipv6');
+			Object.assign(next, { username: value(user), password: pass.input.value, keepalive: '5 5' });
+			if (wan.proto != proto) next.ipv6 = '1';
+		} else if (wan.proto == 'pppoe') remove.push('username', 'password', 'ipv6', 'keepalive');
 		if (proto == 'static') {
 			const lanIp = getLanIp?.();
 			Object.assign(next, readStaticWan(manual, lanIp, lanIp ? '255.255.255.0' : undefined));
@@ -237,7 +237,16 @@ export function connectionEditor(advanced, presets = [], getLanIp = null) {
 			if (next.device != wan.device && uci.sections('network', 'device').some(d => !(routerMode() == 'ap' && d.name == 'br-lan') && list(d.ports).includes(next.device)))
 				throw Error(tr('This interface already belongs to a bridge.', 'Antara muka ini sudah digunakan oleh jambatan rangkaian.'));
 		}
-		return result(mutations('wan', wan, next, remove));
+		const ops = mutations('wan', wan, next, remove);
+		if (proto == 'pppoe' && (wan.proto != proto || wan.ipv6 != '0')) {
+			const w6 = net('wan6'), dm = uci.get('dhcp', '@dnsmasq[0]');
+			if (!w6 || w6.proto != 'dhcpv6' || w6.device != '@wan' || w6.disabled)
+				ops.push(w6 ? [ 'set', 'network', 'wan6', { proto: 'dhcpv6', device: '@wan' } ]
+					: [ 'add', 'network', 'interface', { proto: 'dhcpv6', device: '@wan' }, 'wan6' ]);
+			if (w6?.disabled) ops.push([ 'unset', 'network', 'wan6', 'disabled' ]);
+			if (dm?.filter_aaaa) ops.push([ 'unset', 'dhcp', dm['.name'], 'filter_aaaa' ]);
+		}
+		return result(ops);
 	}
 	return { el, read };
 }

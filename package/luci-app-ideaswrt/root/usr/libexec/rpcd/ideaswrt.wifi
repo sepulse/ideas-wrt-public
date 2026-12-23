@@ -70,13 +70,13 @@ security_of() {
 	esac
 }
 
-# add_channels <radio> <band>: the "channels" array, MY rules from the
+# add_channels <radio> <band> [width_mhz]: the "channels" array, MY rules from the
 # regulatory database (iwinfo works while the radio is down). On 5 GHz a
 # width is allowed on a channel when every channel of its fixed 40/80/160
 # block is allowed (the kernel's no_80mhz flags miss e.g. 165-177, whose 177
 # is off in MY); on 2.4 GHz 40 MHz comes from the HT40+/- flags.
 add_channels() {
-	local ch mhz w40 w80 w160
+	local ch mhz w40 w80 w160 dfs_w="${3:-20}"
 
 	json_add_array channels
 	ubus call iwinfo freqlist "{\"device\":\"$1\"}" 2>/dev/null | awk -v band=$2 '
@@ -110,7 +110,7 @@ add_channels() {
 		json_add_object ""
 		json_add_int channel "$ch"
 		json_add_int mhz "$mhz"
-		json_add_boolean dfs $([ $2 = 5g ] && dfs "$ch" 20 && echo 1 || echo 0)
+		json_add_boolean dfs $([ $2 = 5g ] && dfs "$ch" "$dfs_w" && echo 1 || echo 0)
 		json_add_array widths
 		json_add_int "" 20
 		[ "$w40" = 1 ] && json_add_int "" 40
@@ -167,22 +167,22 @@ add_clients() {
 
 status() {
 	local mode band radio iface ifn gifn ch htmode w info lw disabled count guest_count=0 aps=
-	local ssid0 key0 ssid1 key1 interval gen=0 gssid gkey gsec genabled=0
+	local ssid0 key0 enc0 ssid1 key1 enc1 interval gen=0 gssid gkey gsec genabled=0
 
 	mode=$(effective_mode)
 	interval=$("$UCI_BIN" -q get usteer.@usteer[0].band_steering_interval)
-	ssid0=$("$UCI_BIN" -q get wireless.default_radio0.ssid); key0=$("$UCI_BIN" -q get wireless.default_radio0.key)
-	ssid1=$("$UCI_BIN" -q get wireless.default_radio1.ssid); key1=$("$UCI_BIN" -q get wireless.default_radio1.key)
+	ssid0=$("$UCI_BIN" -q get wireless.default_radio0.ssid); key0=$("$UCI_BIN" -q get wireless.default_radio0.key); enc0=$("$UCI_BIN" -q get wireless.default_radio0.encryption)
+	ssid1=$("$UCI_BIN" -q get wireless.default_radio1.ssid); key1=$("$UCI_BIN" -q get wireless.default_radio1.key); enc1=$("$UCI_BIN" -q get wireless.default_radio1.encryption)
 
 	json_init
 	json_add_string mode "$mode"
-	[ -n "$ssid0" ] && [ "$ssid0" = "$ssid1" ] && [ "$key0" = "$key1" ]
+	[ -n "$ssid0" ] && [ "$ssid0" = "$ssid1" ] && [ "$key0" = "$key1" ] && [ "$enc0" = "$enc1" ]
 	json_add_boolean same_name $(( ! $? ))
 
 	json_add_object band_steering
 	if [ -x /etc/init.d/usteer ]; then
 		json_add_boolean installed 1
-		/etc/init.d/usteer enabled && [ "${interval:-30000}" != 0 ]
+		/etc/init.d/usteer enabled && [ "${interval:-120000}" != 0 ]
 		json_add_boolean enabled $(( ! $? ))
 	else
 		json_add_boolean installed 0
@@ -224,7 +224,7 @@ status() {
 		json_add_int "" 40
 		[ $band = 5g ] && { json_add_int "" 80; json_add_int "" 160; }
 		json_close_array
-		add_channels "$radio" $band
+		add_channels "$radio" $band "$w"
 		[ -n "$ch" ] && json_add_int channel "$ch"
 		json_add_int width_mhz "$w"
 		json_add_string htmode "$htmode"
@@ -360,6 +360,10 @@ guest_setup() {
 		uci set firewall.guest_dns.dest_port=53
 		uci set firewall.guest_dns.target=ACCEPT
 	}
+	# Deterministic unique locally-administered BSSID per band for guest_2g / guest_5g
+	# (prevents DBDC BSSID collision on br-guest when both bands derive from eth0).
+	local base_mac gmac off
+	base_mac=$(cat /sys/class/net/eth0/address 2>/dev/null)
 	ssid="$(uci -q get wireless.default_radio0.ssid | cut -c1-26)-Guest"
 	for band in 2g 5g; do
 		radio=$(radio_of $band)
@@ -370,9 +374,18 @@ guest_setup() {
 		uci set wireless.guest_$band.mode=ap
 		uci set wireless.guest_$band.network=guest
 		uci set wireless.guest_$band.ssid="$ssid"
-		uci set wireless.guest_$band.encryption=sae-mixed
+		uci set wireless.guest_$band.encryption=psk2
 		# never open, even if switched on before the page sets one
 		uci set wireless.guest_$band.key="$(hexdump -n 6 -e '6/1 "%02x"' /dev/urandom)"
+		if [ -n "$base_mac" ]; then
+			off=$([ "$band" = 2g ] && echo 8 || echo 9)
+			gmac=$(IFS=:; set -- $base_mac
+				[ $# -eq 6 ] || exit 0
+				b1=$(( (0x$1 & 0xfc) | 0x02 ))
+				b6=$(( (0x$6 + off) & 0xff ))
+				printf '%02x:%s:%s:%s:%s:%02x' "$b1" "$2" "$3" "$4" "$5" "$b6" | tr 'A-F' 'a-f')
+			[ -n "$gmac" ] && uci set wireless.guest_$band.macaddr="$gmac"
+		fi
 		uci set wireless.guest_$band.isolate=1
 		uci set wireless.guest_$band.ieee80211k=1
 		uci set wireless.guest_$band.bss_transition=1

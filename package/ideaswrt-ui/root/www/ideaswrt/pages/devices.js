@@ -1,12 +1,8 @@
-/*
- * Devices: smart icons, Wi-Fi signal strength bars, quick category filters,
- * one-click Pause/Block Internet, Static IP lease reservation, and Wake-on-LAN.
- */
 import { h, icon, badge, field, choice, toggle, modal, toast, redraw, fmtTime } from '../lib/ui.js';
 import { call, maybe, uci, list, routerMode } from '../lib/rpc.js';
 import { t, tr } from '../lib/i18n.js';
 import { save } from '../lib/apply.js';
-import { DIRECTOR_MODES, directorModeLabel, setClientDnsOps } from '../lib/dns.js';
+import { DIRECTOR_MODES, directorModeLabel, setClientDnsOps, validIpv4 } from '../lib/dns.js';
 
 const BAND = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
 
@@ -134,7 +130,8 @@ export default {
 									d.w && signalBars(d.w.signal),
 									d.blocked && !d.ip && !d.w ? tr('Not connected', 'Tidak bersambung') : d.w
 										? !advanced ? `Wi-Fi ${d.w.band}` : `Wi-Fi ${d.w.band} · ${d.w.signal} dBm${rate}${d.w.connected_time ? ` · ${fmtTime(d.w.connected_time)}` : ''}`
-										: tr('Wired Ethernet', 'Kabel Ethernet'))),
+										: tr('Wired Ethernet', 'Kabel Ethernet'),
+									d.ip && h('span', { class: 'sm:hidden font-mono' }, '· ' + d.ip))),
 							h('span', { class: 'device-ip font-mono hidden sm:inline' }, d.ip || '')),
 						canBlock && h('button', { type: 'button', class: `btn btn-xs mr-3 shrink-0 ${d.blocked ? 'btn-success btn-soft' : 'btn-ghost border border-base-300'}`,
 							title: d.blocked ? tr('Unblock internet', 'Buka sekatan') : tr('Pause internet', 'Jeda internet'),
@@ -152,6 +149,11 @@ export default {
 		const keep = routerOnly && toggle(tr('Always give it the same IP (Static Lease)', 'Tetapkan IP statik (Static Lease)'), !!host?.ip,
 			tr('Handy for printers, NAS servers and port forwards.', 'Sesuai untuk pencetak, NAS dan pemajuan port.'));
 		const ip = routerOnly && field(tr('IP Address', 'Alamat IP'), { value: host?.ip || d.ip || '', placeholder: '192.168.50.50' });
+		if (keep && ip) {
+			const syncIp = () => { ip.hidden = !keep.input.checked; };
+			keep.input.addEventListener('change', syncIp);
+			syncIp();
+		}
 		const block = routerOnly && uci.get('dhcp', 'lan', 'ignore') != '1' && toggle(tr('Block its Internet', 'Sekat internet'), d.blocked,
 			tr('It stays connected to Wi-Fi and your network, but can’t reach the Internet until you unblock it.', 'Peranti kekal dalam rangkaian tetapi tidak boleh mengakses internet sehingga sekatan dibuka.'));
 		const gDns = uci.get('dnsdirector', 'global') || {};
@@ -178,7 +180,7 @@ export default {
 
 		if (name != (d.name || '') || wantStatic != !!host?.ip || (keep && wantStatic && addr != host?.ip)) {
 			if (!name) return toast('warn', tr('Use letters, digits or dashes.', 'Gunakan huruf, angka atau tanda sempang.'));
-			if (keep && wantStatic && !/^(\d{1,3}\.){3}\d{1,3}$/.test(addr)) return toast('warn', tr('Enter an address like 192.168.50.50.', 'Masukkan alamat seperti 192.168.50.50.'));
+			if (keep && wantStatic && !validIpv4(addr)) return toast('warn', tr('Enter an address like 192.168.50.50.', 'Masukkan alamat seperti 192.168.50.50.'));
 			const v = { name, mac: d.mac, ...(wantStatic ? { ip: addr || host?.ip } : {}) };
 			ops.push(...(host ? [ [ 'set', 'dhcp', host['.name'], v ], !wantStatic && host.ip && [ 'unset', 'dhcp', host['.name'], 'ip' ] ].filter(Boolean)
 				: [ [ 'add', 'dhcp', 'host', v ] ]));

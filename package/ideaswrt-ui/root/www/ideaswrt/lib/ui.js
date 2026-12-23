@@ -114,7 +114,7 @@ export function alert(level, title, text, action) {
 }
 
 export function rows(list, cls = '') {
-	return h('dl', { class: `grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm ${cls}` }, list.filter(Boolean).map(r => [
+	return h('dl', { class: `grid grid-cols-[minmax(0,42%)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm ${cls}` }, list.filter(Boolean).map(r => [
 		h('dt', { class: 'opacity-70' }, r[0]),
 		h('dd', { class: 'text-right break-words font-medium' }, r[1])
 	]));

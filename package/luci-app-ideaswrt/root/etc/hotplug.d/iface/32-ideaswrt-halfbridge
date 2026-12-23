@@ -34,6 +34,7 @@ port=$(uci -q get network.halfbridge.device)
 
 . /lib/functions/network.sh
 state=/tmp/ideaswrt-halfbridge
+state_dns=/tmp/ideaswrt-halfbridge.dns
 conf=ideaswrt-halfbridge.conf
 
 ip2n() { local IFS=.; set -- $1; echo $(( ($1 << 24) | ($2 << 16) | ($3 << 8) | $4 )); }
@@ -57,8 +58,10 @@ halfbridge_net() {
 
 halfbridge_stop() {
 	nft delete table inet ideaswrt_hb 2>/dev/null
-	rm -f /tmp/dnsmasq*.d/$conf
+	rm -f /tmp/dnsmasq*.d/$conf "$state_dns"
 	ip -4 addr flush dev "$port" 2>/dev/null
+	# Retain ONT management IP on the port across temporary wan ifdown
+	ip addr add 192.168.100.1/32 dev "$port" 2>/dev/null || true
 	ip rule del fwmark 0x8a lookup 138 2>/dev/null
 	ip route flush table 138 2>/dev/null
 	# the state file stays, so a new address after a redial restarts the port
@@ -71,9 +74,16 @@ ifup|ifupdate)
 	network_get_ipaddr P wan || exit 0
 	network_get_device dev wan || exit 0
 	network_get_dnsserver dns wan
+	old=$(cat $state 2>/dev/null)
+	old_dns=$(cat $state_dns 2>/dev/null)
+	# On ifupdate with unchanged IPv4 and DNS (and active nft table), avoid
+	# flushing addresses and disrupting LAN/halfbridge with a dnsmasq restart.
+	if [ "$ACTION" = ifupdate ] && [ "$old" = "$P" ] && [ "$old_dns" = "$dns" ] &&
+		nft list table inet ideaswrt_hb >/dev/null 2>&1; then
+		exit 0
+	fi
 	set -- $(halfbridge_net "$P")
 	G=$1 mask=$2
-	old=$(cat $state 2>/dev/null)
 
 	ip -4 addr flush dev "$dev"
 	ip route replace default dev "$dev"
@@ -86,6 +96,7 @@ ifup|ifupdate)
 	ip rule show | grep -q "fwmark 0x8a lookup 138" || ip rule add fwmark 0x8a lookup 138 priority 138
 	echo 1 > /proc/sys/net/ipv4/conf/$port/proxy_arp
 	echo "$P" > $state
+	printf '%s\n' "$dns" > $state_dns
 
 	nft -f - <<EOF
 table inet ideaswrt_hb

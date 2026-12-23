@@ -230,7 +230,7 @@ name() {
 ping_gw() {
 	local gw out
 	gw=$(ifstatus wan 2>/dev/null | jsonfilter -e '@.route[@.target="0.0.0.0"].nexthop' 2>/dev/null)
-	[ -n "$gw" ] || { echo "- -"; return; }
+	[ -n "$gw" ] && [ "$gw" != "0.0.0.0" ] || { echo "- -"; return; }
 	out=$(ping -c 3 -W 1 -q "$gw" 2>/dev/null)
 	echo "$(echo "$out" | sed -n 's|.*= [0-9.]*/\([0-9.]*\)/.*|\1|p' | cut -d. -f1) $(echo "$out" | sed -n 's/.* \([0-9]*\)% packet loss.*/\1/p')" |
 		awk '{ print ($1 == "" ? "-" : $1), ($2 == "" ? "-" : $2) }'
@@ -321,8 +321,10 @@ ev "monitor started"
 # as this shell exits and warns if anything, even a zombie, is left in it
 trap 'kill $! 2>/dev/null; wait $!; exit 0' TERM INT
 while :; do
-	mode=$(detect_mode)
-	is_gpon_mode "$mode" && gpon=1 || gpon=0
+	if [ "$n" = 0 ] || [ $((n % 5)) = 0 ]; then
+		mode=$(detect_mode)
+		is_gpon_mode "$mode" && gpon=1 || gpon=0
+	fi
 	st=0 rx=0 tx=0 bias=0 temp=0 btemp= dark=1
 	now=$(date +%s)
 
@@ -422,9 +424,11 @@ while :; do
 		[ "$e" != "$werr" ] && { [ -n "$e" ] && ev "internet login failed: $e"; werr=$e; }
 		# and what the ISP's server said while the login fails, e.g. "You are
 		# already logged in" (it also greets a successful login: not a reason)
-		r=$(logread -e "Remote message:" 2>/dev/null | tail -n 1 | sed 's/.*Remote message: //')
-		[ "$w" != true ] && [ -n "$r" ] && [ "$r" != "$rmsg" ] && ev "ISP says: $r"
-		rmsg=$r
+		if [ "$w" != true ]; then
+			r=$(logread -e "Remote message:" 2>/dev/null | tail -n 1 | sed 's/.*Remote message: //')
+			[ -n "$r" ] && [ "$r" != "$rmsg" ] && ev "ISP says: $r"
+			rmsg=$r
+		fi
 
 		# Some OLTs (Unifi on ZTE, GitHub #8) leave the data path dead after the
 		# first provisioning since power-up: registered, but PPPoE gets no answer

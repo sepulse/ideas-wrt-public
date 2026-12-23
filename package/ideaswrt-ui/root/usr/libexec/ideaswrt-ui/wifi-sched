@@ -58,16 +58,13 @@ sections_for_target() {
 		echo "guest_2g guest_5g"
 		;;
 	2g)
-		[ -n "$r2" ] && echo "default_$r2"
+		echo "${r2:+default_$r2} extra1_2g extra2_2g extra3_2g extra4_2g"
 		;;
 	5g)
-		[ -n "$r5" ] && echo "default_$r5"
+		echo "${r5:+default_$r5} extra1_5g extra2_5g extra3_5g extra4_5g"
 		;;
 	all)
-		local out=""
-		[ -n "$r2" ] && out="$out default_$r2"
-		[ -n "$r5" ] && out="$out default_$r5"
-		echo "$out guest_2g guest_5g"
+		echo "${r2:+default_$r2} ${r5:+default_$r5} guest_2g guest_5g extra1_2g extra2_2g extra3_2g extra4_2g extra1_5g extra2_5g extra3_5g extra4_5g"
 		;;
 	esac
 }
@@ -119,6 +116,6 @@ fi
 
 if [ "$changed" = 1 ]; then
 	uci commit wireless
-	wifi reload >/dev/null 2>&1 || true
+	ubus call network.wireless reconf >/dev/null 2>&1 || wifi reload >/dev/null 2>&1 || true
 fi
 logger -t ideaswrt-wifi-sched "Wi-Fi schedule ($target): $action (changed=$changed)"

@@ -3,9 +3,55 @@
 # Hardware offload mask for the EN7523 PPE, before bridger (START=19) adds its
 # flows: 1 = IPv4 TCP, 2 = IPv4 UDP, 4 = IPv6 TCP, 8 = IPv6 UDP (routed),
 # 16 = bridged flows (L2B entries, stock's format).
-# Limit: 16 only works on kernels with the L2B binder (kernel-patches/0015).
+# - AP mode:      0  (no L3/L2B offload; prevents roaming/mDNS blackholes)
+# - GPON bridge: 31  (routed + L2B bridge acceleration)
+# - Router/Combo: 15 (routed L3 offload only; br-lan blacklisted in bridger)
+# Also enforces firewall.@defaults[0].flow_offloading=0 whenever any SQM queue
+# is enabled (e.g. toggled via LuCI), reloading fw4 so software + PPE offload
+# never silently bypass SQM/CAKE.
 START=18
+USE_PROCD=1
 
-boot() {
-	echo 31 > /sys/module/airoha_eth/parameters/en7523_offload 2>/dev/null
+apply_offload() {
+	local smode lan_proto dhcp_ign mask=15 sqm_enabled=0
+
+	smode=$(uci -q get ideaswrt.setup.mode)
+	lan_proto=$(uci -q get network.lan.proto)
+	dhcp_ign=$(uci -q get dhcp.lan.ignore)
+
+	if [ "$smode" = ap ] || { [ "$lan_proto" = dhcp ] && [ "$dhcp_ign" = 1 ]; }; then
+		mask=0
+	elif [ "$smode" = bridge ] || uci -q get network.ontbridge >/dev/null 2>&1; then
+		mask=31
+	fi
+	[ -w /sys/module/airoha_eth/parameters/en7523_offload ] &&
+		echo "$mask" > /sys/module/airoha_eth/parameters/en7523_offload 2>/dev/null
+
+	check_sqm() {
+		local en
+		config_get_bool en "$1" enabled 0
+		[ "$en" = 1 ] && sqm_enabled=1
+	}
+	if [ -f /etc/config/sqm ]; then
+		config_load sqm
+		config_foreach check_sqm queue
+	fi
+	if [ "$sqm_enabled" = 1 ] && [ "$(uci -q get firewall.@defaults[0].flow_offloading)" != 0 ]; then
+		uci -q set firewall.@defaults[0].flow_offloading=0
+		uci -q set firewall.@defaults[0].flow_offloading_hw=0
+		uci -q commit firewall
+		[ -x /etc/init.d/firewall ] && /etc/init.d/firewall reload >/dev/null 2>&1 || true
+	fi
+}
+
+start_service() {
+	apply_offload
+}
+
+reload_service() {
+	apply_offload
+}
+
+service_triggers() {
+	procd_add_reload_trigger "sqm" "ideaswrt"
 }

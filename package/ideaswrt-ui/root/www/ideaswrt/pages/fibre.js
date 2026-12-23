@@ -129,7 +129,7 @@ export default {
 		const conf = uci.get('xpon', 'main') ? 'xpon' : 'omci', sn = uci.get(conf, 'main', 'serial'), pw = uci.get(conf, 'main', 'password');
 		const flip = ev => { this.showPw = !this.showPw; ev.currentTarget.closest('section').replaceWith(this.registration(st, pon)); };
 		const secret = pw ? h('span', { class: 'inline-flex items-center justify-end gap-1' },
-			h('span', { class: 'font-mono whitespace-nowrap' }, this.showPw ? pw : '••••••••'),
+			h('span', { class: 'font-mono break-all' }, this.showPw ? pw : '••••••••'),
 			h('button', { type: 'button', class: 'btn btn-ghost btn-xs btn-square', title: this.showPw ? 'Hide' : 'Show', 'aria-label': this.showPw ? 'Hide the PLOAM password' : 'Show the PLOAM password', onclick: flip }, icon('eye', 'size-4'))) : 'not set';
 		return card('box', 'Registration', null, rows([
 			[ 'State', PON_STATES[st.state] || PON_STATES[0] ],
@@ -167,9 +167,9 @@ export default {
 				[ 'Since boot', '15 min', '24 h' ].map(t => h('th', { class: 'text-right font-normal py-1 pl-3 whitespace-nowrap' }, t)))),
 			h('tbody', { class: 'divide-y divide-base-300' },
 				ERRORS.map(([ name, key, live, help ]) => h('tr', {},
-					h('td', { class: 'py-2 pr-2' }, h('span', { class: 'font-medium' }, name), h('span', { class: 'block text-xs opacity-60' }, help)),
+					h('td', { class: 'py-2 pr-2 min-w-44' }, h('span', { class: 'font-medium' }, name), h('span', { class: 'block text-xs opacity-60' }, help)),
 					cell(c[live] ?? '—', 'pl-3'), cell(e15[key], 'pl-3'), cell(e24[key], 'pl-3'))),
-				h('tr', {}, h('td', { class: 'py-2 pr-2' }, h('span', { class: 'font-medium' }, 'Bit error rate'),
+				h('tr', {}, h('td', { class: 'py-2 pr-2 min-w-44' }, h('span', { class: 'font-medium' }, 'Bit error rate'),
 					h('span', { class: 'block text-xs opacity-60' }, `Bit errors per bit received, from BIP. The ISP’s equipment alarms at 1e-${thr.sd} (signal degraded) and 1e-${thr.sf} (signal fail).`)),
 					cell(''), cell(line.fmtBer(line.ber(ln, 900)), 'pl-3'), cell(line.fmtBer(line.ber(ln, 86400)), 'pl-3')),
 				h('tr', {}, h('td', { class: 'py-2 pr-2 font-medium' }, 'Error correction (FEC)'),
@@ -204,9 +204,11 @@ export default {
 			...l.ln.history.map(r => '  ' + r.map(x => x == null ? '-' : x).join(' ')),
 			'', 'Events:', ...l.ln.events.map(e => '  ' + e)
 		];
-		const a = h('a', { href: URL.createObjectURL(new Blob([ out.join('\n') + '\n' ], { type: 'text/plain' })), download: 'ideaswrt-fibre-report.txt' });
+		const url = URL.createObjectURL(new Blob([ out.join('\n') + '\n' ], { type: 'text/plain' }));
+		const a = h('a', { href: url, download: 'ideaswrt-fibre-report.txt' });
 		document.body.append(a);
 		a.click();
 		a.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	}
 };

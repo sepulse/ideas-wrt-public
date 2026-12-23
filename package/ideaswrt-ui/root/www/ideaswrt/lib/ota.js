@@ -1,6 +1,6 @@
 /* Share the cached ubus status across pages. Loading the UI never triggers a live check. */
 import { h, card, icon, rows, modal, busy } from './ui.js';
-import { call, maybe } from './rpc.js';
+import { call, maybe, AuthError } from './rpc.js';
 import { t, tr } from './i18n.js';
 
 export const OTA_PATH = '#/system/firmware';
@@ -171,8 +171,8 @@ async function reconnect(dialog, id) {
 				if (job?.job == id && job.stage == 'installing') dialog.text(t('ota_reconnect'));
 			}
 			if (!response.ok) offline = true;
-		} catch {
-			offline = true;
+		} catch (e) {
+			if (!(e instanceof AuthError)) offline = true;
 		} finally {
 			clearTimeout(timeout);
 		}

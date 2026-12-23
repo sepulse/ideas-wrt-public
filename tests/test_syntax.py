@@ -631,3 +631,230 @@ def test_patch_0024_preserves_dns_and_sqm():
     assert "ideaswrt.setup.dns_init" in text
     assert "sqm_enabled" in text
     assert "firewall.@defaults[0].flow_offloading" in text
+
+
+def test_patch_0025_wifi_ntp_and_ap_offload():
+    p = ROOT / "patches/0025-airoha-en7523-gn630v-wifi-ntp-and-ap-offload-stabili.patch"
+    raw = p.read_bytes()
+    assert b"\r\n" not in raw
+    text = raw.decode("utf-8")
+    assert "/pool.ntp.org/1.1.1.1" in text
+    assert "/pool.ntp.org/8.8.8.8" in text
+    assert "htmode=HE80" in text
+    assert "36 40 44 48 149 153 157 161" in text
+    assert "psk2" in text
+    assert 'disable_reason="AP mode"' in text
+
+
+@pytest.mark.skipif(not SHELL, reason="POSIX shell not installed")
+def test_13_wifi_keeps_2g_he20():
+    script = ROOT / "package/luci-app-ideaswrt/root/etc/hotplug.d/ieee80211/13-ideaswrt-wifi"
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        store = td_p / "uci.store"
+        store.write_text(
+            "\n".join(
+                [
+                    "wireless.radio0=wifi-device",
+                    "wireless.radio0.band=2g",
+                    "wireless.radio0.htmode=HE20",
+                    "wireless.radio1=wifi-device",
+                    "wireless.radio1.band=5g",
+                    "wireless.default_radio0=wifi-iface",
+                    "wireless.default_radio0.mode=ap",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        mock_uci = td_p / "uci"
+        _write_mock_uci(mock_uci, store)
+        env = {**os.environ, "MSYS": "noglob", "ACTION": "add", "WIFI_DEFAULTS_UCI": mock_uci.as_posix()}
+        r = subprocess.run([SHELL, str(script)], cwd=ROOT, capture_output=True, text=True, env=env)
+        assert r.returncode == 0, r.stderr
+        got = _read_store(store)
+        assert got["wireless.radio0.htmode"] == "HE20"
+        assert got["wireless.default_radio0.ieee80211k"] == "1"
+        assert got["wireless.default_radio0.bss_transition"] == "1"
+
+
+@pytest.mark.skipif(not SHELL, reason="POSIX shell not installed")
+def test_chanheal_survey_and_csa_flags():
+    script = ROOT / "package/luci-app-ideaswrt/root/usr/sbin/ideaswrt-chanheal"
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        mock_iw = td_p / "iw"
+        mock_iw.write_text(
+            """#!/bin/sh
+cat <<'EOF'
+Survey data from phy1-ap0
+	frequency:			5180 MHz
+	channel active time:		100 ms
+	channel busy time:		90 ms
+	channel transmit time:		10 ms
+Survey data from phy1-ap0
+	frequency:			5180 MHz [in use]
+	channel active time:		5000 ms
+	channel busy time:		1000 ms
+	channel transmit time:		200 ms
+EOF
+""",
+            encoding="utf-8",
+            newline="\n",
+        )
+        mock_iw.chmod(0o755)
+        runner = td_p / "run.sh"
+        runner.write_text(
+            f"""set -e
+CHANHEAL_LIB_ONLY=1
+CHANHEAL_IW="{mock_iw.as_posix()}"
+. "{script.as_posix()}"
+printf 'SURVEY=%s\\n' "$(survey_freq phy1-ap0 5180)"
+printf 'CSA5=%s\\n' "$(csa_payload 5g HE80 5745 5775 1 80)"
+printf 'CSA2=%s\\n' "$(csa_payload 2g HE20 2437 2437 0 20)"
+""",
+            encoding="utf-8",
+            newline="\n",
+        )
+        r = subprocess.run([SHELL, runner.as_posix()], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "MSYS": "noglob"})
+        assert r.returncode == 0, r.stderr
+        lines = dict(line.split("=", 1) for line in r.stdout.strip().splitlines())
+        assert lines["SURVEY"] == "5180 5000 1000 200"
+        csa5 = json.loads(lines["CSA5"])
+        assert csa5["ht"] is True and csa5["vht"] is True and csa5["he"] is True and csa5["bandwidth"] == 80
+        csa2 = json.loads(lines["CSA2"])
+        assert csa2["ht"] is True and csa2["he"] is True and "vht" not in csa2
+
+
+@pytest.mark.skipif(not SHELL, reason="POSIX shell not installed")
+def test_stale6_automerge_and_dedup():
+    script = ROOT / "package/luci-app-ideaswrt/root/etc/hotplug.d/iface/33-ideaswrt-stale6"
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        store = td_p / "uci.store"
+        store.write_text("", encoding="utf-8", newline="\n")
+        mock_uci = td_p / "uci"
+        _write_mock_uci(mock_uci, store)
+        mock_ip = td_p / "ip"
+        mock_ip.write_text(
+            """#!/bin/sh
+cat <<'EOF'
+3: br-lan inet6 2001:db8:1::1/64 scope global deprecated
+3: br-lan inet6 2001:db8:1::1/64 scope global deprecated
+4: br-lan inet6 2001:db8:1::2/64 scope global deprecated
+5: wg0 inet6 2001:db8:9::1/64 scope global deprecated
+EOF
+""",
+            encoding="utf-8",
+            newline="\n",
+        )
+        mock_ip.chmod(0o755)
+        env = {
+            **os.environ,
+            "MSYS": "noglob",
+            "STALE6_DRY": "1",
+            "STALE6_IP": mock_ip.as_posix(),
+            "STALE6_UCI": mock_uci.as_posix(),
+        }
+        r = subprocess.run([SHELL, str(script)], cwd=ROOT, capture_output=True, text=True, env=env)
+        assert r.returncode == 0, r.stderr
+        assert "flags interval" in r.stdout
+        assert "auto-merge" in r.stdout
+        assert "ip6 saddr @stale_prefixes" in r.stdout
+        assert "2001:db8:9::1/64" not in r.stdout
+        assert r.stdout.count("2001:db8:1::1/64") == 1
+
+
+@pytest.mark.skipif(not SHELL, reason="POSIX shell not installed")
+def test_dnsdirector_flock_guest_isolate_and_doh_ip_block():
+    script = ROOT / "package/luci-app-ideaswrt/root/usr/libexec/ideaswrt/dnsdirector"
+    assert "flock -x 9" in script.read_text("utf-8")
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        store = td_p / "uci.store"
+        store.write_text(
+            "\n".join(
+                [
+                    "ideaswrt.setup.mode=combo",
+                    "network.lan.proto=static",
+                    "network.lan.ipaddr=192.168.50.1",
+                    "network.lan.netmask=255.255.255.0",
+                    "dnsdirector.global.enabled=1",
+                    "dnsdirector.global.mode=custom1",
+                    "dnsdirector.global.custom1=192.168.50.10",
+                    "dnsdirector.global.strict_dot=1",
+                    "dnsdirector.global.block_doh=1",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        mock_uci = td_p / "uci"
+        _write_mock_uci(mock_uci, store)
+        nft_log = td_p / "nft.log"
+        mock_nft = td_p / "nft"
+        mock_nft.write_text(
+            f'#!/bin/sh\nif [ "$1" = "list" ]; then exit 0; fi\ncat > "{nft_log.as_posix()}"\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        mock_nft.chmod(0o755)
+        dnsmasq_dir = td_p / "dnsmasq.d"
+        dnsmasq_dir.mkdir()
+        env = {
+            **os.environ,
+            "MSYS": "noglob",
+            "DNSDIR_UCI": mock_uci.as_posix(),
+            "DNSDIR_NFT": mock_nft.as_posix(),
+            "DNSDIR_LOGGER": "true",
+            "DNSDIR_LOCK": (td_p / "dnsdir.lock").as_posix(),
+            "DNSDIR_DNSMASQ_DIR": dnsmasq_dir.as_posix(),
+            "DNSDIR_DNSMASQ_INIT": "/nonexistent",
+            "DNSDIR_DNSMASQ_CONF_GLOB": "/nonexistent/*",
+        }
+        r = subprocess.run([SHELL, str(script), "apply"], cwd=ROOT, capture_output=True, text=True, env=env)
+        assert r.returncode == 0, r.stderr
+        nft_out = nft_log.read_text("utf-8")
+        # Guest Wi-Fi redirected to router :53 instead of cross-zone DNAT to LAN custom DNS
+        assert 'iifname "br-guest" tcp dport 53 counter redirect to :53 comment "dnsdir guest isolate"' in nft_out
+        assert nft_out.index('dnsdir guest isolate') < nft_out.index('dnat ip to 192.168.50.10:53')
+        # DoH IPv4/IPv6 TCP/UDP 443 reject rules present when block_doh=1
+        assert 'comment "dnsdir block DoH4"' in nft_out
+        assert 'comment "dnsdir block DoH6"' in nft_out
+
+
+@pytest.mark.skipif(not SHELL, reason="POSIX shell not installed")
+def test_bridger_blacklists_br_lan():
+    script = ROOT / "package/luci-app-ideaswrt/root/etc/uci-defaults/96_ideaswrt_bridger"
+    assert b"\r\n" not in script.read_bytes()
+    with tempfile.TemporaryDirectory() as td:
+        td_p = Path(td)
+        store = td_p / "uci.store"
+        store.write_text("bridger.@defaults[0]=defaults\n", encoding="utf-8", newline="\n")
+        mock_uci = td_p / "uci"
+        mock_uci.write_text(
+            f"""#!/bin/sh
+STORE="{store.as_posix()}"
+[ "$1" = "-q" ] && shift
+cmd="$1"; shift
+case "$cmd" in
+get) awk -F= -v k="$1" '$1 == k {{ print substr($0, length(k) + 2); found = 1; exit }} END {{ exit(found ? 0 : 1) }}' "$STORE" ;;
+add_list) printf '%s\\n' "$1" >> "$STORE" ;;
+commit) : ;;
+esac
+""",
+            encoding="utf-8",
+            newline="\n",
+        )
+        mock_uci.chmod(0o755)
+        r = subprocess.run(
+            [SHELL, str(script)],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "MSYS": "noglob", "BRIDGER_UCI": mock_uci.as_posix()},
+        )
+        assert r.returncode == 0, r.stderr
+        assert "bridger.@defaults[0].blacklist=br-lan" in store.read_text("utf-8")

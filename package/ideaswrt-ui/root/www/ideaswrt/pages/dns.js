@@ -101,9 +101,9 @@ export default {
 				clients.length ? h('div', { class: 'overflow-x-auto' }, h('table', { class: 'data-tbl' },
 					h('thead', {}, h('tr', {}, h('th', {}, tr('Device', 'Peranti')), h('th', {}, 'MAC'), h('th', {}, tr('Rule', 'Peraturan')), h('th', {}))),
 					h('tbody', {}, clients.map(c => h('tr', {},
-						h('td', { class: 'font-medium' }, c.name || '—'),
-						h('td', { class: 'font-mono text-xs' }, c.mac),
-						h('td', {}, h('span', { class: 'badge badge-soft badge-primary badge-xs' }, directorModeLabel(c.mode, g))),
+						h('td', { class: 'font-medium min-w-28' }, c.name || '—'),
+						h('td', { class: 'font-mono text-xs whitespace-nowrap' }, c.mac),
+						h('td', { class: 'whitespace-nowrap' }, h('span', { class: 'badge badge-soft badge-primary badge-xs' }, directorModeLabel(c.mode, g))),
 						h('td', { class: 'text-right whitespace-nowrap' },
 							h('button', { type: 'button', class: 'btn btn-ghost btn-xs', onclick: () => openForm(c) }, tr('Edit', 'Ubah')),
 							h('button', { type: 'button', class: 'btn btn-ghost btn-xs text-error', onclick: () => del(c) }, icon('trash', 'size-3.5'))))))))

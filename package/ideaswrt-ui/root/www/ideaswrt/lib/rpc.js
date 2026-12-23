@@ -11,22 +11,27 @@ export class AuthError extends Error {}
 const UBUS = [ 'OK', 'Invalid command', 'Invalid argument', 'Method not found', 'Not found',
 	'No data', 'Permission denied', 'Timeout', 'Not supported', 'Unknown error', 'Connection failed' ];
 
-export async function call(object, method, args = {}, session = sid) {
-	const res = await fetch('/ubus', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ jsonrpc: '2.0', id: ++seq, method: 'call', params: [ session || NULL_SID, object, method, args ] })
-	});
-	const j = await res.json();
-	/* -32002 "Access denied": no session, or it expired */
-	if (j.error)
-		throw j.error.code == -32002 ? new AuthError(j.error.message) : new Error(`${object}.${method}: ${j.error.message}`);
-	const [ code, data ] = j.result;
-	if (code == 6 && session == sid)
-		throw new AuthError(`${object}.${method}: permission denied`);
-	if (code != 0)
-		throw new Error(`${object}.${method}: ${UBUS[code] || code}`);
-	return data ?? {};
+export async function call(object, method, args = {}, session = sid, { timeout = 15000 } = {}) {
+	const ac = new AbortController(), t = setTimeout(() => ac.abort(), timeout);
+	try {
+		const res = await fetch('/ubus', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: ++seq, method: 'call', params: [ session || NULL_SID, object, method, args ] }),
+			signal: ac.signal
+		});
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const j = await res.json();
+		/* -32002 "Access denied": no session, or it expired */
+		if (j.error)
+			throw j.error.code == -32002 ? new AuthError(j.error.message) : new Error(`${object}.${method}: ${j.error.message}`);
+		const [ code, data ] = j.result;
+		if (code == 6 && session == sid)
+			throw new AuthError(`${object}.${method}: permission denied`);
+		if (code != 0)
+			throw new Error(`${object}.${method}: ${UBUS[code] || code}`);
+		return data ?? {};
+	} finally { clearTimeout(t); }
 }
 
 export const maybe = (object, method, args, fallback = {}) =>
@@ -100,10 +105,13 @@ export async function upload(path, file) {
 	body.append('filename', path);
 	body.append('filemode', '0600');
 	body.append('filedata', file);
-	const r = await fetch('/cgi-bin/cgi-upload', { method: 'POST', body });
-	if (r.status == 403) throw new AuthError('upload: access denied');
-	if (!r.ok) throw new Error(`Upload failed (${r.status})`);
-	return r.json();
+	const ac = new AbortController(), t = setTimeout(() => ac.abort(), 120000);
+	try {
+		const r = await fetch('/cgi-bin/cgi-upload', { method: 'POST', body, signal: ac.signal });
+		if (r.status == 403) throw new AuthError('upload: access denied');
+		if (!r.ok) throw new Error(`Upload failed (${r.status})`);
+		return await r.json();
+	} finally { clearTimeout(t); }
 }
 
 export function routerMode() {

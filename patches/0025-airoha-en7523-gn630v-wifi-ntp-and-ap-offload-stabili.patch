@@ -1,0 +1,150 @@
+From c044ab5d4140f924b74a9d2178964677c8c06384 Mon Sep 17 00:00:00 2001
+From: IDEAS WRT <stability@ideaswrt.invalid>
+Date: Wed, 23 Dec 2026 09:30:00 +0800
+Subject: [PATCH] airoha: en7523: gn630v: Wi-Fi, NTP bootstrap, and AP offload
+ stability
+
+Add plaintext /pool.ntp.org/ dnsmasq bootstrap servers to break cold-boot NTP/DoH TLS deadlock; default 5 GHz to HE80 non-DFS channels with unique per-VIF MACs; normalize stock country codes and migrate stock Wi-Fi to IoT-safe psk2; disable PPE L3 flowtable in AP mode.
+---
+ .../base-files/etc/board.d/03_gn630v_wifi     | 37 ++++++++++---------
+ .../etc/hotplug.d/ieee80211/12-gn630v-wifi    | 27 ++++++++++----
+ .../etc/uci-defaults/95_ideaswrt_dns          |  2 +
+ .../usr/libexec/ideaswrt/gn630v-hw-offload    |  5 ++-
+ 4 files changed, 46 insertions(+), 25 deletions(-)
+
+diff --git a/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi b/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
+index 4daffec7bc..58810a1d8b 100755
+--- a/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
++++ b/target/linux/airoha/en7523/base-files/etc/board.d/03_gn630v_wifi
+@@ -32,20 +32,22 @@ unxml() {
+ 
+ # stock stores the country by name
+ country_code() {
+-	case "$1" in
+-	Malaysia|MALAYSIA) echo MY ;; Singapore|SINGAPORE) echo SG ;; Indonesia|INDONESIA) echo ID ;;
+-	Thailand) echo TH ;; Philippines) echo PH ;; Vietnam|"Viet Nam") echo VN ;;
+-	Brunei*) echo BN ;; Cambodia) echo KH ;; Myanmar) echo MM ;;
+-	China) echo CN ;; "Hong Kong") echo HK ;; Taiwan) echo TW ;;
+-	India) echo IN ;; Pakistan) echo PK ;; Bangladesh) echo BD ;;
+-	Japan) echo JP ;; Korea|"South Korea") echo KR ;;
+-	Australia) echo AU ;; "New Zealand") echo NZ ;;
+-	Brazil) echo BR ;; Mexico) echo MX ;; "United States"|USA) echo US ;;
+-	Canada) echo CA ;; "United Kingdom"|UK) echo GB ;;
+-	Germany) echo DE ;; France) echo FR ;; Spain) echo ES ;; Italy) echo IT ;;
+-	Turkey) echo TR ;; "Saudi Arabia") echo SA ;; "United Arab Emirates"|UAE) echo AE ;;
+-	"South Africa") echo ZA ;; Nigeria) echo NG ;; Egypt) echo EG ;;
+-	[A-Z][A-Z]) echo "$1" ;;
++	local c
++	c=$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr 'a-z' 'A-Z')
++	case "$c" in
++	MALAYSIA) echo MY ;; SINGAPORE) echo SG ;; INDONESIA) echo ID ;;
++	THAILAND) echo TH ;; PHILIPPINES) echo PH ;; VIETNAM|"VIET NAM") echo VN ;;
++	BRUNEI*) echo BN ;; CAMBODIA) echo KH ;; MYANMAR) echo MM ;;
++	CHINA) echo CN ;; "HONG KONG") echo HK ;; TAIWAN) echo TW ;;
++	INDIA) echo IN ;; PAKISTAN) echo PK ;; BANGLADESH) echo BD ;;
++	JAPAN) echo JP ;; KOREA|"SOUTH KOREA") echo KR ;;
++	AUSTRALIA) echo AU ;; "NEW ZEALAND") echo NZ ;;
++	BRAZIL) echo BR ;; MEXICO) echo MX ;; "UNITED STATES"|USA) echo US ;;
++	CANADA) echo CA ;; "UNITED KINGDOM"|UK) echo GB ;;
++	GERMANY) echo DE ;; FRANCE) echo FR ;; SPAIN) echo ES ;; ITALY) echo IT ;;
++	TURKEY) echo TR ;; "SAUDI ARABIA") echo SA ;; "UNITED ARAB EMIRATES"|UAE) echo AE ;;
++	"SOUTH AFRICA") echo ZA ;; NIGERIA) echo NG ;; EGYPT) echo EG ;;
++	[A-Z][A-Z]) echo "$c" ;;
+ 	esac
+ }
+ 
+@@ -60,9 +62,10 @@ country=$(country_code "$(stock_attr WLan Common Country | unxml)")
+ for band in 2g:WLan 5g:WLan11ac; do
+ 	ssid=$(stock_attr "${band#*:}" Entry0 SSID | unxml)
+ 	key=$(stock_attr "${band#*:}" Entry0 WPAPSK | unxml)
+-	# WPA2 passphrase (8-63) or a 64-hex PSK
+-	[ -n "$ssid" ] && [ ${#key} -ge 8 ] && [ ${#key} -le 64 ] &&
+-		ucidef_set_wireless "${band%%:*}" "$ssid" sae-mixed "$key"
++	# WPA2 passphrase (8-63 chars) or 64-hex raw PSK; psk2 keeps IoT/printers working
++	if [ -n "$ssid" ] && { { [ ${#key} -ge 8 ] && [ ${#key} -le 63 ]; } || printf '%s' "$key" | grep -Eq '^[0-9A-Fa-f]{64}$'; }; then
++		ucidef_set_wireless "${band%%:*}" "$ssid" psk2 "$key"
++	fi
+ done
+ 
+ board_config_flush
+diff --git a/target/linux/airoha/en7523/base-files/etc/hotplug.d/ieee80211/12-gn630v-wifi b/target/linux/airoha/en7523/base-files/etc/hotplug.d/ieee80211/12-gn630v-wifi
+index 2492581bb8..ae99b54923 100755
+--- a/target/linux/airoha/en7523/base-files/etc/hotplug.d/ieee80211/12-gn630v-wifi
++++ b/target/linux/airoha/en7523/base-files/etc/hotplug.d/ieee80211/12-gn630v-wifi
+@@ -1,9 +1,10 @@
+ #!/bin/sh
+ # Skyworth GN630V: one-time Wi-Fi tuning once "wifi config" (10-wifi-detect)
+ # has written the defaults: stock-style per-band MACs (base +4 on 2.4 GHz,
+-# +5 on 5 GHz; the hardware gives both bands the same one) and 160 MHz on
+-# 5 GHz when a country is set. Recorded in the wireless config itself, so
+-# later changes by the user are left alone.
++# +5 on 5 GHz; distinct locally-administered MACs for any extra VIFs), and
++# rock-solid 80 MHz non-DFS defaults on 5 GHz (avoiding 60 s DFS CAC boot
++# blackouts in Malaysia while saturating 1 Gbps). Recorded in wireless config
++# itself so later changes by the user are left alone.
+ 
+ [ "$ACTION" = add ] || exit 0
+ 
+@@ -19,14 +20,26 @@ base=$(cat /sys/class/net/eth0/address)		# eth0 = U-Boot env ethaddr
+ 
+ for radio in radio0 radio1; do
+ 	case "$(uci -q get wireless.$radio.band)" in
+-	2g) offset=4 ;;
+-	5g) offset=5
++	2g) offset=4; extra_off=16 ;;
++	5g) offset=5; extra_off=32
+ 		[ -n "$(uci -q get wireless.$radio.country)" ] &&
+-			uci set wireless.$radio.htmode=HE160 ;;
++			uci set wireless.$radio.htmode=HE80
++		ch=$(uci -q get wireless.$radio.channel)
++		if { [ -z "$ch" ] || [ "$ch" = auto ]; } && [ -z "$(uci -q get wireless.$radio.channels)" ]; then
++			uci set wireless.$radio.channels='36 40 44 48 149 153 157 161'
++		fi
++		;;
+ 	*) continue ;;
+ 	esac
++	if uci -q get "wireless.default_$radio" >/dev/null; then
++		uci set "wireless.default_$radio.macaddr=$(macaddr_add "$base" $offset)"
++	fi
++	slot=0
+ 	for iface in $(uci show wireless | sed -n "s/^wireless\.\([^.]*\)\.device='$radio'$/\1/p"); do
+-		uci set wireless.$iface.macaddr="$(macaddr_add "$base" $offset)"
++		[ "$iface" = "default_$radio" ] && continue
++		[ -n "$(uci -q get "wireless.$iface.macaddr")" ] && continue
++		slot=$((slot + 1))
++		uci set "wireless.$iface.macaddr=$(macaddr_setbit_la "$(macaddr_add "$base" $((extra_off + slot)))")"
+ 	done
+ done
+ 
+diff --git a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
+index 68988d0114..c3257702ae 100755
+--- a/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
++++ b/target/linux/airoha/en7523/base-files/etc/uci-defaults/95_ideaswrt_dns
+@@ -44,6 +44,8 @@ add_list dnsproxy.servers.fallback=tls://dns.quad9.net
+ commit dnsproxy
+ delete dhcp.@dnsmasq[0].server
+ add_list dhcp.@dnsmasq[0].server='127.0.0.1#5353'
++add_list dhcp.@dnsmasq[0].server='/pool.ntp.org/1.1.1.1'
++add_list dhcp.@dnsmasq[0].server='/pool.ntp.org/8.8.8.8'
+ set dhcp.@dnsmasq[0].noresolv=1
+ commit dhcp
+ set system.@system[0].log_size=512
+diff --git a/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload b/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload
+index 18a3aa9ecd..5004827303 100755
+--- a/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload
++++ b/target/linux/airoha/en7523/base-files/usr/libexec/ideaswrt/gn630v-hw-offload
+@@ -8,7 +8,10 @@
+ [ "$(board_name)" = "skyworth,gn630v" ] || exit 0
+ 
+ disable_reason=""
+-if [ "$(uci -q get firewall.@defaults[0].flow_offloading)" = "0" ]; then
++if [ "$(uci -q get ideaswrt.setup.mode)" = "ap" ] ||
++	{ [ "$(uci -q get network.lan.proto)" = "dhcp" ] && [ "$(uci -q get dhcp.lan.ignore)" = "1" ]; }; then
++	disable_reason="AP mode"
++elif [ "$(uci -q get firewall.@defaults[0].flow_offloading)" = "0" ]; then
+ 	disable_reason="flow_offloading disabled"
+ else
+ 	sqm_enabled=0
+-- 
+2.43.0
+

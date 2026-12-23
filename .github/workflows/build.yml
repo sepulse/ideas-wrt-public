@@ -122,6 +122,8 @@ jobs:
 
       - name: Build
         run: |
+          PUBLIC_KEY_PATH="$PWD/ideaswrt/ota/release.pub" \
+          PUBLIC_FEED="https://raw.githubusercontent.com/sepulse/ideas-wrt-public/main/ota/latest.json" \
           sh ./ideaswrt/build.sh openwrt
           git -C openwrt log -1 --format='SOURCE_DATE_EPOCH %ct (%cd)'
 

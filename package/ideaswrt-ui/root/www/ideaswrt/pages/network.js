@@ -1,4 +1,4 @@
-import { dnsSettings, dnsDirectorCard } from '../lib/dns.js';
+import { dnsSettings, dnsDirectorCard, validIpv4 } from '../lib/dns.js';
 import { sqmSettings } from '../lib/sqm.js';
 import { wanSettings, apSettings, linkStatus, overlaps } from '../lib/interfaces.js';
 import { t, tr } from '../lib/i18n.js';
@@ -10,8 +10,12 @@ const IP4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 const net3 = ip => ip.split('.').slice(0, 3).join('.');
 const ROUTER_ONLY = () => h('p', { class: 'text-sm opacity-70' }, tr('Only in router mode. In bridge mode your own router does this.', 'Hanya tersedia dalam mod router. Dalam mod jambatan, gunakan router utama.'));
 const PROTO = [ [ 'tcp', 'TCP' ], [ 'udp', 'UDP' ], [ 'tcp udp', 'TCP and UDP' ] ];
-const ipOk = ip => /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && ip.split('.').every(n => +n < 256);
-const portOk = p => /^\d{1,5}(-\d{1,5})?$/.test(p) && p.split('-').every(n => +n > 0 && +n < 65536);
+const ipOk = ip => validIpv4(ip);
+const portOk = p => {
+	if (!/^\d{1,5}(-\d{1,5})?$/.test(p)) return false;
+	const [ a, b = a ] = p.split('-').map(Number);
+	return a > 0 && b < 65536 && a <= b;
+};
 
 export default {
 	get title() { return t('nav_network'); },
@@ -61,11 +65,13 @@ export default {
 		const dhcpOn = uci.get('dhcp', 'lan', 'ignore') != '1';
 		const server = toggle(tr('DHCP server', 'Pelayan DHCP'), dhcpOn, tr('Assign addresses to devices automatically.', 'Berikan alamat IP kepada peranti secara automatik.'));
 		const first = field(tr('First address', 'Alamat mula'), { type: 'number', value: start }), last = field(tr('Last address', 'Alamat akhir'), { type: 'number', value: start + limit - 1 });
+		first.classList.add('flex-1', 'min-w-16');
+		last.classList.add('flex-1', 'min-w-16');
 		const pool = h('div', { class: 'dhcp-range' });
 		const showPool = () => { pool.hidden = !server.input.checked; };
 		server.input.addEventListener('change', showPool);
 		showPool();
-		const pre = h('span', { class: 'text-sm opacity-70 pb-3' });
+		const pre = h('span', { class: 'text-sm opacity-70 pb-3 shrink-0' });
 		const showPre = () => { pre.textContent = IP4.test(ip.input.value.trim()) ? `${net3(ip.input.value.trim())}.` : ''; };
 		ip.input.addEventListener('input', showPre);
 		showPre();
@@ -97,7 +103,6 @@ export default {
 				[ [ tr('Cancel', 'Batal'), 'btn-ghost', false ], [ tr('Continue', 'Teruskan'), 'btn-primary', true ] ])) return;
 			if (moved) {
 				ops.push([ 'set', 'network', 'lan', { ipaddr: cidr ? `${addr}/${cidr}` : addr } ]);
-				/* fixed addresses and port forwards follow to the new network */
 				const was = net3(cur), now = net3(addr), swap = v => v.replace(was + '.', now + '.');
 				if (was != now) {
 					for (const s of uci.sections('dhcp', 'host')) if (String(s.ip || '').startsWith(was + '.')) ops.push([ 'set', 'dhcp', s['.name'], { ip: swap(s.ip) } ]);
@@ -151,7 +156,6 @@ export default {
 				ops.push([ 'set', 'dhcp', 'lan', { ra: 'server', dhcpv6: 'server' } ]);
 			}
 			else ops.push([ 'set', 'dhcp', 'lan', { ra: 'disabled', dhcpv6: 'disabled' } ]);
-			/* no IPv6 outside: AAAA answers only point devices at addresses they can't reach */
 			const dm = uci.get('dhcp', '@dnsmasq[0]');
 			if (dm) ops.push(wan.input.checked ? [ 'unset', 'dhcp', dm['.name'], 'filter_aaaa' ] : [ 'set', 'dhcp', dm['.name'], { filter_aaaa: '1' } ]);
 			await this.apply(ops, 'IPv6 saved.');
@@ -198,7 +202,6 @@ export default {
 			: st.mode == 'auto' && st.active ? [ 'warn', 'Flood', `A SYN flood is hitting ${ports}. The box answers new connections itself, so only real clients reach your device. Back to normal ${fmtTime(st.expires)} after it stops.` ]
 			: st.mode == 'auto' ? [ 'ok', 'Watching', `${Ports}: if a flood of fake connection attempts starts, the box answers new connections itself and only real clients reach your device.` ]
 			: [ 'ok', 'On', `${Ports}: the box answers every new connection itself and only real clients reach your device.` ];
-		/* applies on change, like the Home lab switches: the card already has its primary button */
 		const mode = choice('Mode', [ [ 'auto', 'Automatic (recommended)' ], [ 'always', 'Always on' ], [ 'off', 'Off' ] ], st.mode);
 		mode.input.addEventListener('change', async () => {
 			mode.input.disabled = true;
@@ -232,7 +235,6 @@ export default {
 			h('div', { class: 'card-actions justify-end' }, h('button', { class: 'btn btn-sm btn-primary', onclick: add }, 'Add'))));
 	},
 
-	/* a list of uci sections with a Remove button each */
 	listOf(sections, title, sub, config, what) {
 		if (!sections.length) return h('p', { class: 'text-sm opacity-70' }, 'None yet.');
 		return h('ul', { class: 'divide-y divide-base-300' }, sections.map(s => h('li', { class: 'flex items-center gap-3 py-2' },

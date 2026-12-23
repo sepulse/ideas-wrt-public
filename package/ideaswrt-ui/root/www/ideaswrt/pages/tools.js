@@ -1,9 +1,10 @@
 import { h, icon, badge, card, sections, field, choice, toast, copyText } from '../lib/ui.js';
-import { call, maybe, uci, routerMode } from '../lib/rpc.js';
+import { call, maybe, uci, routerMode, AuthError, forget } from '../lib/rpc.js';
 import { t, tr } from '../lib/i18n.js';
 import { fmtBytes, fmtRate, sparklineSvg } from '../lib/stats.js';
 
 const MAX_PTS = 30;
+const onErr = e => { if (e instanceof AuthError) { forget(); location.reload(); } };
 
 export default {
 	get title() { return t('nav_tools'); },
@@ -18,7 +19,7 @@ export default {
 		const routes = this.routesCard();
 		const diag = this.diagnosticsCard();
 		const wol = await this.wolCard();
-		const syslog = this.syslogCard();
+		const syslog = this.syslogCard(signal);
 
 		main.append(sections(this.title, [
 			[ tr('Traffic', 'Trafik'), traffic.el, hist.el ],
@@ -29,9 +30,12 @@ export default {
 		]));
 
 		await Promise.all([ traffic.tick(), hist.load(), conn.load(), routes.load(), syslog.load() ]);
-		const warm = setTimeout(() => { if (main.isConnected) traffic.tick().catch(() => {}); }, 1000);
+		const warm = setTimeout(() => { if (main.isConnected) traffic.tick().catch(onErr); }, 1000);
+		let busy = false;
 		const fast = setInterval(() => {
-			if (!document.hidden && !traffic.el.closest('[hidden]')) traffic.tick().catch(() => {});
+			if (busy || document.hidden || !main.isConnected || traffic.el.closest('[hidden]')) return;
+			busy = true;
+			traffic.tick().catch(onErr).finally(() => { busy = false; });
 		}, 2000);
 		signal.addEventListener('abort', () => { clearTimeout(warm); clearInterval(fast); }, { once: true });
 	},
@@ -42,7 +46,7 @@ export default {
 		const rxHist = [], txHist = [];
 		let peakRx = 0, peakTx = 0;
 
-		const devSel = h('select', { class: 'select select-sm dev-select', 'aria-label': tr('Interface', 'Antara muka') });
+		const devSel = h('select', { class: 'select select-sm dev-select', 'data-no-dirty': '', 'aria-label': tr('Interface', 'Antara muka') });
 		devSel.onchange = () => { selDev = devSel.value; rxHist.length = txHist.length = 0; peakRx = peakTx = 0; prev = null; };
 
 		const metricsEl = h('div', { class: 'grid grid-cols-2 lg:grid-cols-4 gap-3' });
@@ -148,7 +152,7 @@ export default {
 		};
 
 		const el = card('clock', t('tools_hist24'),
-			h('div', { class: 'flex items-center gap-2' }, sp, h('button', { type: 'button', class: 'btn btn-ghost btn-xs', onclick: load }, icon('restart', 'size-3.5'))),
+			h('div', { class: 'flex items-center gap-2' }, sp, h('button', { type: 'button', class: 'btn btn-ghost btn-xs', onclick: () => load().catch(onErr) }, icon('restart', 'size-3.5'))),
 			h('div', { class: 'space-y-3' }, mEl, cEl));
 		el.classList.add('full-span');
 		return { el, load };
@@ -184,12 +188,16 @@ export default {
 		};
 		q.oninput = draw;
 
-		const chips = h('div', { class: 'chip-row' }, [ '', 'tcp', 'udp', 'icmp' ].map(id =>
-			h('button', { type: 'button', class: 'btn btn-xs btn-ghost border border-base-300', onclick: () => { pf = id; draw(); } }, id ? id.toUpperCase() : tr('All', 'Semua'))));
+		const chips = h('div', { class: 'chip-row' });
+		const drawChips = () => chips.replaceChildren(...[ '', 'tcp', 'udp', 'icmp' ].map(id =>
+			h('button', { type: 'button', 'aria-pressed': String(pf == id),
+				class: `btn btn-xs ${pf == id ? 'btn-primary' : 'btn-ghost border border-base-300'}`,
+				onclick: () => { pf = id; drawChips(); draw(); } }, id ? id.toUpperCase() : tr('All', 'Semua'))));
+		drawChips();
 		const el = card('activity', tr('Active Connections (Netstat)', 'Sambungan Aktif (Netstat)'), tot,
-			h('div', { class: 'space-y-3' },
+			h('div', { class: 'space-y-3', 'data-no-dirty': '' },
 				h('div', { class: 'flex flex-wrap gap-2 items-center' }, q,
-					h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: load }, icon('restart', 'size-4'), tr('Refresh', 'Muat semula'))),
+					h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: () => load().catch(onErr) }, icon('restart', 'size-4'), tr('Refresh', 'Muat semula'))),
 				chips, tblEl));
 		el.classList.add('full-span');
 		return { el, load };
@@ -213,7 +221,7 @@ export default {
 		};
 
 		const el = card('globe', tr('Routing & ARP Table', 'Jadual Penghalaan & ARP'),
-			h('button', { type: 'button', class: 'btn btn-primary btn-xs', onclick: load }, icon('restart', 'size-3.5'), tr('Refresh', 'Muat semula')), body);
+			h('button', { type: 'button', class: 'btn btn-primary btn-xs', onclick: () => load().catch(onErr) }, icon('restart', 'size-3.5'), tr('Refresh', 'Muat semula')), body);
 		el.classList.add('full-span');
 		return { el, load };
 	},
@@ -262,7 +270,7 @@ export default {
 		};
 
 		return card('terminal', tr('Network Diagnostics', 'Diagnostik Rangkaian'), null,
-			h('div', { class: 'space-y-3' },
+			h('div', { class: 'space-y-3', 'data-no-dirty': '' },
 				h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3' }, tool, host),
 				h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3' }, count, dnsSrv),
 				chips,
@@ -292,13 +300,13 @@ export default {
 		};
 
 		return card('restart', 'Wake-on-LAN', null,
-			h('div', { class: 'space-y-3' },
+			h('div', { class: 'space-y-3', 'data-no-dirty': '' },
 				pick, mac,
 				h('div', { class: 'card-actions justify-end' },
 					h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: send }, tr('Send Wake-up', 'Hantar Wake-up')))));
 	},
 
-	syslogCard() {
+	syslogCard(signal) {
 		const filter = h('input', { type: 'search', class: 'input input-sm flex-1 min-w-40', placeholder: tr('Filter log (e.g. pppd, wifi, dnsmasq, err)…', 'Tapis log (cth. pppd, wifi, err)…') });
 		const limit = h('select', { class: 'select select-sm w-28', 'aria-label': tr('Lines', 'Baris') },
 			[ [ '60', '60 lines' ], [ '120', '120 lines' ], [ '250', '250 lines' ] ].map(([ v, l ]) => h('option', { value: v, selected: v == '120' }, l)));
@@ -324,8 +332,9 @@ export default {
 		};
 
 		let debounce;
-		filter.oninput = () => { clearTimeout(debounce); debounce = setTimeout(load, 250); };
-		limit.onchange = load;
+		filter.oninput = () => { clearTimeout(debounce); debounce = setTimeout(() => load().catch(onErr), 250); };
+		signal?.addEventListener('abort', () => clearTimeout(debounce), { once: true });
+		limit.onchange = () => load().catch(onErr);
 
 		const chips = h('div', { class: 'chip-row' }, [
 			[ '', tr('All', 'Semua') ],
@@ -333,14 +342,14 @@ export default {
 			[ 'hostapd', 'Wi-Fi' ],
 			[ 'dnsmasq', 'DHCP / DNS' ],
 			[ 'err', tr('Errors', 'Ralat') ]
-		].map(([ q, lbl ]) => h('button', { type: 'button', class: 'btn btn-xs btn-ghost border border-base-300', onclick: () => { filter.value = q; load(); } }, lbl)));
+		].map(([ q, lbl ]) => h('button', { type: 'button', class: 'btn btn-xs btn-ghost border border-base-300', onclick: () => { filter.value = q; load().catch(onErr); } }, lbl)));
 
 		const el = card('terminal', tr('System Log', 'Log Sistem'), countBadge,
-			h('div', { class: 'space-y-3' },
+			h('div', { class: 'space-y-3', 'data-no-dirty': '' },
 				h('div', { class: 'flex flex-wrap gap-2 items-center' },
 					filter, limit,
 					h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => copyText(lastText).then(() => toast('ok', t('btn_copied')), () => toast('warn', tr('Copy failed.', 'Gagal menyalin.'))) }, icon('copy', 'size-4')),
-					h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: load }, icon('restart', 'size-4'), tr('Refresh', 'Muat semula'))),
+					h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => load().catch(onErr) }, icon('restart', 'size-4'), tr('Refresh', 'Muat semula'))),
 				chips,
 				box));
 		el.classList.add('full-span');

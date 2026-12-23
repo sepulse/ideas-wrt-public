@@ -9,7 +9,7 @@ const BAND = { '2g': '2.4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
 const SECURITY = [ [ 'wpa2-wpa3', 'WPA2 + WPA3 (recommended)' ], [ 'wpa2', 'WPA2 only (printers and older devices)' ], [ 'wpa3', 'WPA3 only' ] ];
 const ENCRYPTION = { wpa2: 'psk2', 'wpa2-wpa3': 'sae-mixed', wpa3: 'sae' };
 
-const keyOk = (k, sec) => /^[\x20-\x7e]{8,63}$/.test(k) || (sec != 'wpa3' && /^[0-9a-fA-F]{64}$/.test(k));
+const keyOk = (k, sec) => /^[\x20-\x7e]{8,63}$/.test(k) || (/^(wpa2|psk2)$/.test(sec) && /^[0-9a-fA-F]{64}$/.test(k));
 const ssidOk = s => s.length > 0 && new TextEncoder().encode(s).length <= 32;
 const secOf = s => SECURITY.some(x => x[0] == s) ? s : 'wpa2-wpa3';
 const MAX_EXTRAS = 4;
@@ -20,7 +20,6 @@ export function showQr(ssid, key) {
 		[ [ tr('Done', 'Selesai'), 'btn-primary', true ] ]);
 }
 
-/* Basic edits never rewrite the channel, guest networks or radio settings. */
 function basicWifi(st) {
 	const bands = st.bands.filter(editableBand);
 	const form = h('form', { class: 'basic-settings' });
@@ -100,7 +99,6 @@ export default {
 		const bands = st.bands;
 		if (!bands.length)
 			return main.append(h('p', {}, 'No Wi-Fi radios found.'));
-		/* Quick Setup's path from this box's Wi-Fi to the router (lan -> gnmgmt, NAT) */
 		const viaRouter = uci.sections('firewall', 'forwarding').some(f => f.src == 'lan' && f.dest == 'gnmgmt') && uci.get('network', 'gnmgmt', 'gateway');
 		if (st.mode == 'bridge')
 			main.append(h('div', { role: 'status', class: 'alert alert-soft alert-info text-sm items-start' }, icon('info', 'size-5 shrink-0'),
@@ -112,12 +110,12 @@ export default {
 
 		const pw = (label, value, sec) => field(label, { value: value || '', password: true, autocomplete: 'new-password',
 			hint: sec == 'wpa3' ? '8 to 63 characters. WPA3 only: older devices may not connect.' : sec == 'wpa2-wpa3' ? '8 to 63 characters. If a printer or older device won’t connect, choose WPA2 only.' : '8 to 63 characters.' });
-		const shared = { ssid: field('Network name', { value: bands[0].ssid || '', maxlength: 32 }), key: pw('Password', bands[0].key),
+		const shared = { ssid: field('Network name', { value: bands[0].ssid || '', maxlength: 32 }), key: pw('Password', bands[0].key, secOf(bands[0].security)),
 			sec: choice('Security', SECURITY, secOf(bands[0].security)) };
 
 		const per = bands.map(b => {
 			const p = { b, on: toggle(`${BAND[b.band] || b.band} on`, b.enabled),
-				ssid: field('Network name', { value: b.ssid || '', maxlength: 32 }), key: pw('Password', b.key),
+				ssid: field('Network name', { value: b.ssid || '', maxlength: 32 }), key: pw('Password', b.key, secOf(b.security)),
 				sec: choice('Security', SECURITY, secOf(b.security)),
 				chan: choice('Channel', [ [ 'auto', 'Auto' ], ...(b.channels || []).map(c => [ String(c.channel), `${c.channel}${c.dfs ? ' · radar check' : ''}` ]) ],
 					b.auto_channel ? 'auto' : String(b.channel)),
@@ -131,13 +129,17 @@ export default {
 				const a = b.auto, sw = a?.last_switch;
 				const lw = !changed && b.live_width_mhz < b.width_mhz && ` Running at ${b.live_width_mhz} MHz now${b.band == '2g'
 					? ': other Wi-Fi networks nearby, so 40 MHz would step on them' : ''}.`;
+				const dfsNote = (b.band == '5g' && p.width.input.value == '160') || c?.dfs
+					? 'Radar channel / 160 MHz: Wi-Fi starts after a 1-minute radar check.' : '';
 				p.info.replaceChildren(h('p', { class: 'text-xs opacity-70 mt-1' }, auto
 					? [ 'Picks a quiet channel and moves if it gets crowded, never while you’re using it.',
+						dfsNote && ' ' + dfsNote,
 						a?.busy_pct != null && b.channel != null && ` Now: channel ${b.channel}, ${a.busy_pct}% busy.`,
 						sw && ` Last moved ${fmtTime(Date.now() / 1000 - sw.time)} ago, ${sw.from} → ${sw.to}: ${sw.reason}.`, lw ]
-					: [ c?.dfs ? 'Radar channel: Wi-Fi starts after a 1-minute radar check.' : '', lw ]));
+					: [ dfsNote, lw ]));
 			};
 			p.chan.input.addEventListener('change', () => fit(true));
+			p.width.input.addEventListener('change', () => fit(true));
 			fit(false);
 			return p;
 		});
@@ -146,7 +148,7 @@ export default {
 			return { b, name: fields.ssid, password: fields.key };
 		});
 		const qrButton = (ssid, key) => h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => showQr(ssid, key) }, 'Show QR code');
-		const radio = p => h('div', { class: 'grid grid-cols-2 gap-3' }, p.chan, p.width);
+		const radio = p => h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3' }, p.chan, p.width);
 
 		const steer = st.band_steering?.installed && toggle('Steer devices to the best band', st.band_steering.enabled,
 			'Nudges phones and laptops onto the faster band when they’re close enough. Fast roaming (802.11k/v) stays on either way.');
@@ -154,10 +156,9 @@ export default {
 		const g = st.guest || {};
 		const guest = { on: toggle('Guest Wi-Fi on', g.enabled, 'Guests get the Internet but can’t see your devices or this box.'),
 			ssid: field('Guest network name', { value: g.ssid || `${bands[0].ssid || 'IDEASWRT'}-Guest`, maxlength: 32 }),
-			key: pw('Guest password', g.key), sec: choice('Security', SECURITY, secOf(g.security)) };
+			key: pw('Guest password', g.key, secOf(g.security)), sec: choice('Security', SECURITY, secOf(g.security)) };
 		if (!g.available) for (const x of Object.values(guest)) x.input.disabled = true;
 
-		/* extra networks: same LAN as the main name, own name and password */
 		const bandChoices = [ ...(bands.length > 1 ? [ [ 'both', 'Both bands' ] ] : []), ...bands.map(b => [ b.band, `${BAND[b.band] || b.band} only` ]) ];
 		const extraRow = x => ({ x, on: toggle('On', x.enabled ?? true),
 			ssid: field('Network name', { value: x.ssid || '', maxlength: 32 }), key: pw('Password', x.key, secOf(x.security)),
@@ -167,7 +168,7 @@ export default {
 		const extrasCard = () => card('wifi', 'More Wi-Fi names', extras.length ? badge('ok', `${extras.reduce((n, r) => n + (r.x.clients || 0), 0)} connected`) : null,
 			h('div', { class: 'flex flex-col gap-4' },
 				h('p', { class: 'text-sm opacity-70' }, 'Extra names on your home network, each with its own password: one for the kids, one for smart-home gadgets. Devices on them see your other devices. For visitors, use Guest Wi-Fi.'),
-				extras.map((r, i) => h('div', { class: 'border border-base-300 rounded-box p-3' }, r.on, r.ssid, r.key, h('div', { class: 'grid grid-cols-2 gap-3' }, r.sec, r.band),
+				extras.map((r, i) => h('div', { class: 'border border-base-300 rounded-box p-3' }, r.on, r.ssid, r.key, h('div', { class: 'grid grid-cols-1 sm:grid-cols-2 gap-3' }, r.sec, r.band),
 					h('div', { class: 'card-actions justify-end mt-2' },
 						r.x.enabled && r.x.ssid && qrButton(r.x.ssid, r.x.key),
 						h('button', { type: 'button', class: 'btn btn-ghost btn-sm text-error', onclick: () => { extras.splice(i, 1); draw(); } }, 'Remove')))),
@@ -226,6 +227,7 @@ export default {
 
 	siteSurveyCard(bands) {
 		const bandSel = choice(tr('Radio band', 'Jalur radio'), bands.map(b => [ b.radio, `${BAND[b.band] || b.band} (${b.radio})` ]), bands[0]?.radio || '');
+		bandSel.setAttribute('data-no-dirty', '');
 		const scanBtn = h('button', { type: 'button', class: 'btn btn-primary btn-sm' }, icon('scan', 'size-4'), tr('Scan nearby Wi-Fi', 'Imbas Wi-Fi berdekatan'));
 		const chSummary = h('div', { class: 'ch-grid' });
 		const out = h('div', { class: 'overflow-x-auto' }, h('p', { class: 'text-sm opacity-70' },
@@ -236,38 +238,41 @@ export default {
 			out.replaceChildren(h('div', { class: 'flex items-center gap-2 text-sm opacity-75 py-4' },
 				h('span', { class: 'loading loading-spinner loading-sm text-primary' }), tr('Scanning airwaves…', 'Mengimbas saluran…')));
 			chSummary.replaceChildren();
-			const wstatus = await maybe('luci-rpc', 'getWirelessDevices');
-			const radio = bandSel.input.value;
-			const dev = wstatus?.[radio]?.interfaces?.find(i => i.ifname)?.ifname || radio;
-			const res = await maybe('iwinfo', 'scan', { device: dev }, null);
-			scanBtn.disabled = false;
-			const aps = (res?.results || []).sort((a, b) => (b.signal ?? -99) - (a.signal ?? -99));
-			if (!aps.length) {
-				return out.replaceChildren(h('p', { class: 'text-sm opacity-70 py-2' },
-					tr('No nearby networks returned (radio may be off or busy).', 'Tiada rangkaian ditemui (radio mungkin dimatikan atau sibuk).')));
-			}
-			const counts = {};
-			for (const a of aps) if (a.channel) counts[a.channel] = (counts[a.channel] || 0) + 1;
-			chSummary.replaceChildren(...Object.entries(counts).sort((a, b) => +a[0] - +b[0]).map(([ ch, n ]) =>
-				h('span', { class: `badge badge-soft ${n >= 4 ? 'badge-error' : n >= 2 ? 'badge-warning' : 'badge-success'} text-xs` }, `Ch ${ch}: ${n} AP`)));
-			out.replaceChildren(h('table', { class: 'data-tbl' },
-				h('thead', {}, h('tr', {},
-					h('th', {}, 'SSID'),
-					h('th', {}, tr('Ch', 'Sal')),
-					h('th', {}, tr('Signal', 'Isyarat')),
-					h('th', { class: 'hidden sm:table-cell' }, tr('Security', 'Keselamatan')),
-					h('th', { class: 'hidden md:table-cell' }, 'BSSID'))),
-				h('tbody', {}, aps.map(a => {
-					const sig = a.signal ?? -90;
-					const enc = a.encryption?.description || (a.encryption?.enabled ? 'WPA' : 'Open');
-					return h('tr', {},
-						h('td', { class: 'font-medium max-w-44 truncate' }, a.ssid || h('span', { class: 'opacity-50 italic' }, tr('Hidden', 'Tersembunyi'))),
-						h('td', { class: 'font-mono text-xs' }, a.channel || '—'),
-						h('td', { class: 'tabular-nums text-xs' },
-							h('span', { class: sig >= -60 ? 'text-success font-semibold' : sig >= -75 ? 'text-warning' : 'opacity-70' }, `${sig} dBm`)),
-						h('td', { class: 'text-xs hidden sm:table-cell opacity-80' }, enc),
-						h('td', { class: 'font-mono text-xs hidden md:table-cell opacity-65' }, a.bssid || '—'));
-				}))));
+			try {
+				const wstatus = await maybe('luci-rpc', 'getWirelessDevices');
+				const radio = bandSel.input.value;
+				const dev = wstatus?.[radio]?.interfaces?.find(i => i.ifname)?.ifname || radio;
+				const res = await maybe('iwinfo', 'scan', { device: dev }, null);
+				const aps = (res?.results || []).sort((a, b) => (b.signal ?? -99) - (a.signal ?? -99));
+				if (!aps.length) {
+					return out.replaceChildren(h('p', { class: 'text-sm opacity-70 py-2' },
+						tr('No nearby networks returned (radio may be off or busy).', 'Tiada rangkaian ditemui (radio mungkin dimatikan atau sibuk).')));
+				}
+				const counts = {};
+				for (const a of aps) if (a.channel) counts[a.channel] = (counts[a.channel] || 0) + 1;
+				chSummary.replaceChildren(...Object.entries(counts).sort((a, b) => +a[0] - +b[0]).map(([ ch, n ]) =>
+					h('span', { class: `badge badge-soft ${n >= 4 ? 'badge-error' : n >= 2 ? 'badge-warning' : 'badge-success'} text-xs` }, `Ch ${ch}: ${n} AP`)));
+				out.replaceChildren(h('table', { class: 'data-tbl' },
+					h('thead', {}, h('tr', {},
+						h('th', {}, 'SSID'),
+						h('th', {}, tr('Ch', 'Sal')),
+						h('th', {}, tr('Signal', 'Isyarat')),
+						h('th', { class: 'hidden sm:table-cell' }, tr('Security', 'Keselamatan')),
+						h('th', { class: 'hidden md:table-cell' }, 'BSSID'))),
+					h('tbody', {}, aps.map(a => {
+						const sig = a.signal ?? -90;
+						const enc = a.encryption?.description || (a.encryption?.enabled ? 'WPA' : 'Open');
+						return h('tr', {},
+							h('td', { class: 'font-medium max-w-44 truncate' }, a.ssid || h('span', { class: 'opacity-50 italic' }, tr('Hidden', 'Tersembunyi'))),
+							h('td', { class: 'font-mono text-xs' }, a.channel || '—'),
+							h('td', { class: 'tabular-nums text-xs whitespace-nowrap' },
+								h('span', { class: sig >= -60 ? 'text-success font-semibold' : sig >= -75 ? 'text-warning' : 'opacity-70' }, `${sig} dBm`)),
+							h('td', { class: 'text-xs hidden sm:table-cell opacity-80' }, enc),
+							h('td', { class: 'font-mono text-xs hidden md:table-cell opacity-65' }, a.bssid || '—'));
+					}))));
+			} catch (e) {
+				out.replaceChildren(h('p', { class: 'text-sm text-error py-2' }, e.message));
+			} finally { scanBtn.disabled = false; }
 		};
 
 		const el = card('scan', tr('Wi-Fi Site Survey', 'Imbasan Saluran Wi-Fi'), null,
@@ -322,19 +327,22 @@ export default {
 
 	async save(st, per, one, shared, steer, guest, extras) {
 		const ops = [], problems = new Set();
-		let cutsOff = false, goingOff = false;
+		let cutsOff = false, goingOff = false, dfsWarn = false;
 
 		for (const p of per) {
 			const src = one ? shared : p, ssid = src.ssid.input.value, key = src.key.input.value, sec = src.sec.input.value, on = p.on.input.checked;
 			if (!ssidOk(ssid)) problems.add('A network name needs 1 to 32 characters.');
 			if (!keyOk(key, sec)) problems.add('A Wi-Fi password needs 8 to 63 characters.');
 			if (p.b.enabled && !on) goingOff = true;
+			const gen = /^EHT/.test(uci.get('wireless', p.b.radio, 'htmode')) ? 'EHT' : 'HE', width = p.width.input.value;
+			const curCh = p.b.auto_channel ? 'auto' : String(p.b.channel), ch = p.chan.input.value;
+			const radioChanged = ch != curCh || (width && width != String(p.b.width_mhz));
+			const chMeta = (p.b.channels || []).find(x => String(x.channel) == ch);
+			if (on && radioChanged && (chMeta?.dfs || (p.b.band == '5g' && width == '160'))) { cutsOff = true; dfsWarn = true; }
 			if (p.b.enabled && (!on || ssid != p.b.ssid || key != p.b.key || sec != secOf(p.b.security))) cutsOff = true;
 			ops.push([ 'set', 'wireless', p.b.iface, { disabled: on ? '0' : '1', ssid, key, encryption: ENCRYPTION[sec] } ]);
 			ops.push([ 'unset', 'wireless', p.b.iface, 'ieee80211w' ]);
-			const gen = /^EHT/.test(uci.get('wireless', p.b.radio, 'htmode')) ? 'EHT' : 'HE', width = p.width.input.value;
-			const radio = { channel: width == '160' && p.chan.input.value == 'auto' ? '100' : p.chan.input.value, ...(width ? { htmode: `${gen}${width}` } : {}) };
-			ops.push([ 'set', 'wireless', p.b.radio, radio ]);
+			if (radioChanged) ops.push([ 'set', 'wireless', p.b.radio, { channel: ch, ...(width ? { htmode: `${gen}${width}` } : {}) } ]);
 			if (on) ops.push([ 'unset', 'wireless', p.b.radio, 'disabled' ]);
 		}
 
@@ -353,7 +361,6 @@ export default {
 			}
 		}
 
-		/* extra names: rows renumber 1..n on each save; old sections past that go */
 		const lanNet = uci.get('wireless', st.bands[0].iface, 'network') || 'lan';
 		const keep = new Set();
 		extras.forEach((r, i) => {
@@ -373,18 +380,22 @@ export default {
 			const name = `extra${x.id}_${b}`;
 			if (!keep.has(name)) ops.push([ 'remove', 'wireless', name ]);
 		}
-		/* someone on an extra name that changes can't confirm either */
 		if ((st.extras || []).length) cutsOff = true;
 
 		if (steer && steer.input.checked != st.band_steering.enabled) {
 			const sec = uci.sections('usteer', 'usteer')[0]?.['.name'];
-			if (sec) ops.push([ 'set', 'usteer', sec, { band_steering_interval: steer.input.checked ? '30000' : '0' } ]);
+			if (sec) ops.push([ 'set', 'usteer', sec, { band_steering_interval: steer.input.checked ? '120000' : '0' } ]);
 		}
 
 		if (problems.size)
 			return toast('warn', [ ...problems ].join(' '));
 		if (goingOff && !await modal('Switch Wi-Fi off?', h('p', {}, 'If this phone or laptop is connected over that Wi-Fi, it loses this page. Use a cable or the other band to get back.'),
 			[ [ 'Cancel', 'btn-ghost', false ], [ 'Switch off', 'btn-warning', true ] ]))
+			return;
+		if (dfsWarn && !await modal(tr('60 s radar check (DFS)', 'Semakan radar 60 s (DFS)'),
+			h('p', {}, tr('5 GHz Wi-Fi on a DFS channel or 160 MHz pauses ~60 s for radar check before appearing. Automatic rollback is disabled.',
+				'Wi-Fi 5 GHz pada saluran DFS atau 160 MHz berhenti ~60 s untuk semakan radar. Pemulihan automatik dimatikan.')),
+			[ [ tr('Cancel', 'Batal'), 'btn-ghost', false ], [ tr('Apply', 'Teruskan'), 'btn-warning', true ] ]))
 			return;
 
 		const ok = await save(ops, { rollback: !cutsOff, what: 'Saving Wi-Fi' });

@@ -20,6 +20,17 @@ DNSMASQ_CONF_NAME="ideaswrt-dnsdirector.conf"
 DNSMASQ_CONF="$DNSMASQ_DIR/$DNSMASQ_CONF_NAME"
 DNSMASQ_INIT="${DNSDIR_DNSMASQ_INIT:-/etc/init.d/dnsmasq}"
 DNSMASQ_CONF_GLOB="${DNSDIR_DNSMASQ_CONF_GLOB:-/var/etc/dnsmasq.conf.*}"
+LOCK_FILE="${DNSDIR_LOCK:-/var/lock/ideaswrt-dnsdirector.lock}"
+
+# Well-known public DoH resolver IPs (TCP/UDP 443 blocked when block_doh == 1)
+DOH_IPS_V4="1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9, 149.112.112.112, 94.140.14.14, 94.140.15.15, 208.67.222.222, 208.67.220.220, 185.228.168.9, 185.228.168.168"
+DOH_IPS_V6="2606:4700:4700::1111, 2606:4700:4700::1001, 2001:4860:4860::8888, 2001:4860:4860::8844, 2620:fe::fe, 2620:fe::9, 2a10:50c0::ad1:ff, 2a10:50c0::ad2:ff, 2620:119:35::35, 2620:119:53::53, 2a0d:2a00:1::, 2a0d:2a00:2::"
+
+acquire_lock() {
+	mkdir -p "${LOCK_FILE%/*}" 2>/dev/null || return 0
+	exec 9>"$LOCK_FILE" 2>/dev/null || return 0
+	command -v flock >/dev/null 2>&1 && flock -x 9
+}
 
 # Canary, iCloud Private Relay, and well-known DoH hostnames (ported from ideaswrt-pihole)
 CANARY_HOSTS="use-application-dns.net"
@@ -370,6 +381,15 @@ do_apply() {
 			ipv4:*)
 				ip="${resolved#ipv4:}"
 				v4only_macs="${v4only_macs:+$v4only_macs, }$mac"
+				local_dev=$(target_iface_if_local "$ip" lan "br-lan") ||
+					local_dev=$(target_iface_if_local "$ip" guest "br-guest") ||
+					local_dev=""
+				if [ "$local_dev" = "br-lan" ]; then
+					redir_rules="${redir_rules}		ether saddr ${mac} iifname \"br-guest\" fib daddr type local return
+		ether saddr ${mac} iifname \"br-guest\" tcp dport 53 counter redirect to :53 comment \"dnsdir guest isolate\"
+		ether saddr ${mac} iifname \"br-guest\" udp dport 53 counter redirect to :53 comment \"dnsdir guest isolate\"
+"
+				fi
 				redir_rules="${redir_rules}		ether saddr ${mac} ip saddr != ${ip} tcp dport 53 counter dnat ip to ${ip}:53
 		ether saddr ${mac} ip saddr != ${ip} udp dport 53 counter dnat ip to ${ip}:53
 		ether saddr ${mac} return
@@ -377,9 +397,6 @@ do_apply() {
 				need_redir=1
 				need_fwd=1
 				need_in6=1
-				local_dev=$(target_iface_if_local "$ip" lan "br-lan") ||
-					local_dev=$(target_iface_if_local "$ip" guest "br-guest") ||
-					local_dev=""
 				if [ -n "$local_dev" ] && ! list_has "$hairpin_seen" "${local_dev}:${ip}"; then
 					hairpin_seen="$hairpin_seen ${local_dev}:${ip}"
 					hairpin_rules="${hairpin_rules}		oifname \"${local_dev}\" ip daddr ${ip} meta l4proto { tcp, udp } th dport 53 ct status dnat counter masquerade comment \"dnsdir hairpin\"
@@ -408,15 +425,21 @@ do_apply() {
 			;;
 		ipv4:*)
 			global_v4_ip="${global_res#ipv4:}"
+			local_dev=$(target_iface_if_local "$global_v4_ip" lan "br-lan") ||
+				local_dev=$(target_iface_if_local "$global_v4_ip" guest "br-guest") ||
+				local_dev=""
+			if [ "$local_dev" = "br-lan" ]; then
+				redir_rules="${redir_rules}		iifname \"br-guest\" fib daddr type local return
+		iifname \"br-guest\" tcp dport 53 counter redirect to :53 comment \"dnsdir guest isolate\"
+		iifname \"br-guest\" udp dport 53 counter redirect to :53 comment \"dnsdir guest isolate\"
+"
+			fi
 			redir_rules="${redir_rules}		ip saddr != ${global_v4_ip} tcp dport 53 counter dnat ip to ${global_v4_ip}:53
 		ip saddr != ${global_v4_ip} udp dport 53 counter dnat ip to ${global_v4_ip}:53
 "
 			need_redir=1
 			need_fwd=1
 			need_in6=1
-			local_dev=$(target_iface_if_local "$global_v4_ip" lan "br-lan") ||
-				local_dev=$(target_iface_if_local "$global_v4_ip" guest "br-guest") ||
-				local_dev=""
 			if [ -n "$local_dev" ] && ! list_has "$hairpin_seen" "${local_dev}:${global_v4_ip}"; then
 				hairpin_seen="$hairpin_seen ${local_dev}:${global_v4_ip}"
 				hairpin_rules="${hairpin_rules}		oifname \"${local_dev}\" ip daddr ${global_v4_ip} meta l4proto { tcp, udp } th dport 53 ct status dnat counter masquerade comment \"dnsdir hairpin\"
@@ -426,7 +449,7 @@ do_apply() {
 			;;
 	esac
 
-	[ "$STRICT_DOT" = "1" ] && need_fwd=1
+	{ [ "$STRICT_DOT" = "1" ] || [ "$BLOCK_DOH" = "1" ]; } && need_fwd=1
 
 	if [ "$need_redir" = "0" ] && [ "$need_fwd" = "0" ] && [ "$need_in6" = "0" ]; then
 		flush_nft
@@ -470,6 +493,12 @@ do_apply() {
 			if [ "$STRICT_DOT" = "1" ]; then
 				printf '\t\ttcp dport 853 counter reject with tcp reset comment "dnsdir block DoT"\n'
 				printf '\t\tudp dport 853 counter reject comment "dnsdir block DoQ"\n'
+			fi
+			if [ "$BLOCK_DOH" = "1" ]; then
+				printf '\t\tip daddr { %s } tcp dport 443 counter reject with tcp reset comment "dnsdir block DoH4"\n' "$DOH_IPS_V4"
+				printf '\t\tip daddr { %s } udp dport 443 counter reject comment "dnsdir block DoH4-QUIC"\n' "$DOH_IPS_V4"
+				printf '\t\tip6 daddr { %s } tcp dport 443 counter reject with tcp reset comment "dnsdir block DoH6"\n' "$DOH_IPS_V6"
+				printf '\t\tip6 daddr { %s } udp dport 443 counter reject comment "dnsdir block DoH6-QUIC"\n' "$DOH_IPS_V6"
 			fi
 			if [ -n "$v4only_macs" ] || [ -n "$global_v4_ip" ]; then
 				if [ -n "$router_macs" ]; then
@@ -541,8 +570,8 @@ do_status() {
 }
 
 case "${1:-apply}" in
-	apply)  do_apply ;;
-	stop)   do_stop ;;
+	apply)  acquire_lock; do_apply ;;
+	stop)   acquire_lock; do_stop ;;
 	status) do_status ;;
 	*)
 		printf 'Usage: %s {apply|stop|status}\n' "$0" >&2

@@ -12,12 +12,14 @@
 # STALE6_DRY=1 prints the rules instead of loading them (tests).
 
 case "$ACTION" in ifup|ifupdate|ifdown) ;; *) [ -n "$STALE6_DRY" ] || exit 0 ;; esac
-command -v nft >/dev/null || exit 0
+[ -n "$STALE6_DRY" ] || command -v nft >/dev/null || exit 0
+IP_BIN="${STALE6_IP:-ip}"
+UCI_BIN="${STALE6_UCI:-uci}"
 
 set=
-[ "$(uci -q get network.globals.ideaswrt_stale6)" = 0 ] ||
-for p in $(ip -6 -o addr show scope global deprecated 2>/dev/null |
-	awk '$2 !~ /^(pppoe-|wan|pon|lo$)/ && $4 ~ /^[23]/ { print $4 }'); do
+[ "$("$UCI_BIN" -q get network.globals.ideaswrt_stale6 2>/dev/null)" = 0 ] ||
+for p in $("$IP_BIN" -6 -o addr show scope global deprecated 2>/dev/null |
+	awk '$2 !~ /^(pppoe-|wan|pon|wg|lo$)/ && $4 ~ /^[23]/ && !seen[$4]++ { print $4 }'); do
 	set="$set${set:+, }$p"
 done
 
@@ -25,10 +27,16 @@ rules="table inet ideaswrt_stale6
 delete table inet ideaswrt_stale6"
 [ -n "$set" ] && rules="$rules
 table inet ideaswrt_stale6 {
+	set stale_prefixes {
+		type ipv6_addr
+		flags interval
+		auto-merge
+		elements = { $set }
+	}
 	chain forward {
 		type filter hook forward priority filter - 5; policy accept;
-		ip6 saddr { $set } meta l4proto tcp reject with tcp reset
-		ip6 saddr { $set } reject with icmpv6 type policy-fail
+		ip6 saddr @stale_prefixes meta l4proto tcp reject with tcp reset
+		ip6 saddr @stale_prefixes reject with icmpv6 type policy-fail
 	}
 }"
 if [ -n "$STALE6_DRY" ]; then echo "$rules"; else echo "$rules" | nft -f -; fi
